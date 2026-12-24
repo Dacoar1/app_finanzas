@@ -1,0 +1,194 @@
+from datetime import datetime, timezone
+from decimal import Decimal
+import gzip
+from pathlib import Path
+from unittest.mock import AsyncMock, patch
+
+from app.jobs.backup import create_sqlite_gzip_backup
+from tests.test_parsers import (
+    ANONYMIZED_CRYPTOCOM_SAMPLE,
+    ANONYMIZED_MYINVESTOR_SAMPLE,
+    ANONYMIZED_MYINVESTOR_TRANSFER,
+)
+
+
+def _login(client):
+    res = client.post("/api/auth/login", json={"username": "admin", "password": "testpassword123"})
+    assert res.status_code == 200
+    assert "finanzas_session" in res.cookies
+
+
+def test_auth_cookie_and_brute_force_lockout(client):
+    # Unauthenticated request blocked
+    assert client.get("/api/dashboard/summary").status_code == 401
+
+    # 3 wrong passwords -> 4th attempt returns 429 Too Many Requests
+    for _ in range(3):
+        r = client.post("/api/auth/login", json={"username": "admin", "password": "wrong"})
+        assert r.status_code == 401
+
+    locked = client.post("/api/auth/login", json={"username": "admin", "password": "testpassword123"})
+    assert locked.status_code == 429
+
+
+def test_full_end_to_end_ledger_ingest_override_tombstone_and_export(client, test_settings, tmp_path: Path):
+    _login(client)
+
+    # 1. Ingest MyInvestor email (forwarded from personal account)
+    r1 = client.post(
+        "/api/ingest/email",
+        headers={"X-Ingest-Token": test_settings.ingest_api_token},
+        json={
+            "message_id": "msg-myinv-1",
+            "sender": "personal@gmail.com",
+            "subject": "Fwd: CONFIRMACIÓN DE OPERACIÓN DE VALORES",
+            "body_text": ANONYMIZED_MYINVESTOR_SAMPLE,
+            "body_html": "",
+        },
+    )
+    assert r1.status_code == 200
+    assert r1.json()["status"] == "consolidated"
+    tx_id = r1.json()["transaction_id"]
+
+    # 2. Duplicate re-send is ignored
+    r_dup = client.post(
+        "/api/ingest/email",
+        headers={"X-Ingest-Token": test_settings.ingest_api_token},
+        json={
+            "message_id": "msg-myinv-2-different-id",
+            "sender": "personal@gmail.com",
+            "subject": "Fwd: CONFIRMACIÓN DE OPERACIÓN DE VALORES",
+            "body_text": ANONYMIZED_MYINVESTOR_SAMPLE,
+            "body_html": "",
+        },
+    )
+    assert r_dup.status_code == 200
+    assert r_dup.json()["status"] == "ignored_duplicate"
+
+    # 3. Manual edit marks is_manual_override = True and protects against overwrite
+    upd = client.put(f"/api/transactions/{tx_id}", json={"notes": "Ajustado manualmente"})
+    assert upd.status_code == 200
+    assert upd.json()["is_manual_override"] is True
+    assert upd.json()["review_status"] == "reviewed"
+
+    # 4. Ingest Crypto.com email (mock historical BTC price = 90,000 EUR)
+    with patch(
+        "app.ingestion.router.fetch_crypto_historical_eur_on_date",
+        new=AsyncMock(return_value=Decimal("90000")),
+    ):
+        rc = client.post(
+            "/api/ingest/email",
+            headers={"X-Ingest-Token": test_settings.ingest_api_token},
+            json={
+                "message_id": "msg-crypto-1",
+                "sender": "otra@gmail.com",
+                "subject": "Fwd: CRO sell request confirmed",
+                "received_at": datetime(2026, 12, 3, 10, 0, tzinfo=timezone.utc).isoformat(),
+                "body_text": ANONYMIZED_CRYPTOCOM_SAMPLE,
+                "body_html": "",
+            },
+        )
+    assert rc.status_code == 200
+    assert rc.json()["status"] == "consolidated"
+    crypto_tx_id = rc.json()["transaction_id"]
+
+    # 5. Soft-delete crypto email tx -> tombstone prevents re-import on backfill!
+    del_res = client.delete(f"/api/transactions/{crypto_tx_id}")
+    assert del_res.status_code == 200
+
+    with patch(
+        "app.ingestion.router.fetch_crypto_historical_eur_on_date",
+        new=AsyncMock(return_value=Decimal("90000")),
+    ):
+        rc_again = client.post(
+            "/api/ingest/email",
+            headers={"X-Ingest-Token": test_settings.ingest_api_token},
+            json={
+                "message_id": "msg-crypto-2",
+                "sender": "otra@gmail.com",
+                "subject": "Fwd: CRO sell request confirmed",
+                "body_text": ANONYMIZED_CRYPTOCOM_SAMPLE,
+                "body_html": "",
+            },
+        )
+    assert rc_again.json()["status"] == "ignored_duplicate"
+
+    # Restore deleted tx so it shows up in dashboard
+    restored = client.post(f"/api/transactions/{crypto_tx_id}/restore")
+    assert restored.status_code == 200
+    assert restored.json()["is_deleted"] is False
+
+    # 6. MyInvestor transfer email lands in pending queue
+    r_tr = client.post(
+        "/api/ingest/email",
+        headers={"X-Ingest-Token": test_settings.ingest_api_token},
+        json={
+            "message_id": "msg-tr-1",
+            "sender": "personal@gmail.com",
+            "subject": "Fwd: CONFIRMACIÓN DE OPERACIÓN DE VALORES",
+            "body_text": ANONYMIZED_MYINVESTOR_TRANSFER,
+            "body_html": "",
+        },
+    )
+    assert r_tr.status_code == 200
+    assert r_tr.json()["status"] == "pending"
+
+    # 7. Create Trade Republic Gold ETC asset + manual price + recurring template
+    gold = client.post(
+        "/api/assets",
+        json={
+            "name": "Xetra-Gold ETC",
+            "isin": "DE000A0S9GB0",
+            "asset_class": "etf",
+            "quote_provider": "yahoo",
+            "quote_symbol": "4GLD.DE",
+            "quote_currency": "EUR",
+        },
+    )
+    assert gold.status_code == 201
+    gold_id = gold.json()["id"]
+
+    mp = client.put(f"/api/assets/{gold_id}/manual-price", json={"manual_price_eur": "85.50"})
+    assert mp.status_code == 200
+    assert mp.json()["price_source"] == "manual"
+
+    tpl = client.post(
+        "/api/templates",
+        json={
+            "name": "Aportación Oro TR",
+            "platform": "trade_republic",
+            "asset_id": gold_id,
+            "tx_type": "buy",
+            "default_amount_eur": "150",
+            "default_fees_eur": "0",
+            "reminder_enabled": True,
+            "reminder_day_of_month": 1,
+        },
+    )
+    assert tpl.status_code == 201
+    assert tpl.json()["is_due_this_month"] is True
+
+    # 8. Dashboard summary & exports
+    summary = client.get("/api/dashboard/summary")
+    assert summary.status_code == 200
+    sdata = summary.json()
+    assert sdata["pending_count"] == 1
+    assert Decimal(sdata["total_invested_eur"]) == Decimal("600.15")
+    assert Decimal(sdata["total_fiscal_ref_rewards_eur"]) == Decimal("29.60")
+
+    csv_res = client.get("/api/export/csv")
+    assert csv_res.status_code == 200
+    assert "IE000ZYRH0Q7" in csv_res.text
+
+    json_res = client.get("/api/export/json")
+    assert json_res.status_code == 200
+    assert len(json_res.json()["transactions"]) == 2
+
+    # 9. Consistent SQLite gzip backup works cleanly on WAL db
+    sqlite_path = test_settings.sqlite_file_path
+    assert sqlite_path is not None and sqlite_path.exists()
+    gz_backup = create_sqlite_gzip_backup(sqlite_path, tmp_path / "backups")
+    assert gz_backup.exists()
+    with gzip.open(gz_backup, "rb") as f:
+        header = f.read(16)
+    assert header.startswith(b"SQLite format 3")

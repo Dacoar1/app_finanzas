@@ -1,0 +1,25 @@
+# Copiar en la VM dentro de /srv/proxy/docker-compose.yml
+# Antes de arrancar por primera vez ejecutar: docker network create proxy_net
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: shared_caddy
+    restart: unless-stopped
+    mem_limit: 96m
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - proxy_net
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+networks:
+  proxy_net:
+    external: true

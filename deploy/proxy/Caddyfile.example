@@ -1,0 +1,13 @@
+# Copiar como /srv/proxy/Caddyfile en la VM e2-micro
+# Sustituye el subdominio por el tuyo en duckdns.org
+
+finanzas-dca.duckdns.org {
+    encode gzip zstd
+    reverse_proxy app_finanzas:8000
+}
+
+# Ejemplo para futuras apps personales en la misma VM:
+# otraapp-dca.duckdns.org {
+#     encode gzip zstd
+#     reverse_proxy otra_app:8000
+# }

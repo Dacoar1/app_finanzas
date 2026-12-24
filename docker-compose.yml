@@ -1,0 +1,17 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: app_finanzas_local
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env.example
+    environment:
+      - DATABASE_URL=sqlite:////data/finanzas.db
+      - COOKIE_SECURE=false
+      - SCHEDULER_ENABLED=true
+    volumes:
+      - ./data:/data

@@ -1,0 +1,27 @@
+# Copiar en la VM dentro de /srv/apps/app_finanzas/docker-compose.yml
+# Crear /srv/apps/app_finanzas/.env a partir de .env.example con COOKIE_SECURE=true
+# y GCS_BACKUP_BUCKET=servidor-personal-dca-backups
+services:
+  app_finanzas:
+    image: ghcr.io/dacoar1/app_finanzas:latest
+    container_name: app_finanzas
+    restart: unless-stopped
+    mem_limit: 384m
+    env_file:
+      - .env
+    environment:
+      - APP_ENV=production
+      - DATABASE_URL=sqlite:////data/finanzas.db
+      - COOKIE_SECURE=true
+      - SCHEDULER_ENABLED=true
+    volumes:
+      - finanzas_data:/data
+    networks:
+      - proxy_net
+
+volumes:
+  finanzas_data:
+
+networks:
+  proxy_net:
+    external: true

@@ -1,0 +1,89 @@
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+import logging
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from app.auth.router import router as auth_router
+from app.auth.security import ensure_admin_user
+from app.config import get_settings
+from app.db import Base, SessionLocal, engine
+from app.ingestion.router import router as ingestion_router
+from app.jobs.scheduler import create_scheduler
+from app.routers.assets import router as assets_router
+from app.routers.dashboard import router as dashboard_router
+from app.routers.export import router as export_router
+from app.routers.templates import router as templates_router
+from app.routers.transactions import router as transactions_router
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
+
+
+def create_app(start_scheduler: bool | None = None) -> FastAPI:
+    settings = get_settings()
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        # Ensure tables exist (safe alongside Alembic migrations) and bootstrap single admin user
+        Base.metadata.create_all(bind=engine)
+        db = SessionLocal()
+        try:
+            ensure_admin_user(db, settings)
+        finally:
+            db.close()
+
+        sched = None
+        should_start = settings.scheduler_enabled if start_scheduler is None else start_scheduler
+        if should_start:
+            sched = create_scheduler(settings)
+            sched.start()
+        try:
+            yield
+        finally:
+            if sched:
+                sched.shutdown(wait=False)
+
+    app = FastAPI(
+        title="app_finanzas API",
+        version="1.0.0",
+        docs_url="/api/docs" if settings.app_env != "production" else None,
+        redoc_url=None,
+        lifespan=lifespan,
+    )
+
+    @app.get("/api/health", tags=["health"])
+    def health() -> dict[str, str]:
+        return {"status": "ok", "app": settings.app_name}
+
+    app.include_router(auth_router)
+    app.include_router(assets_router)
+    app.include_router(transactions_router)
+    app.include_router(templates_router)
+    app.include_router(dashboard_router)
+    app.include_router(export_router)
+    app.include_router(ingestion_router)
+
+    # Serve compiled React + Vite PWA static bundle when available
+    static_dir = Path(settings.static_dir)
+    if static_dir.is_dir() and (static_dir / "index.html").is_file():
+        assets_dir = static_dir / "assets"
+        if assets_dir.is_dir():
+            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        def serve_spa(full_path: str):
+            if full_path.startswith("api/"):
+                raise HTTPException(status_code=404, detail="Endpoint no encontrado")
+            candidate = (static_dir / full_path).resolve()
+            if full_path and candidate.is_file() and str(candidate).startswith(str(static_dir.resolve())):
+                return FileResponse(str(candidate))
+            return FileResponse(str(static_dir / "index.html"))
+
+    return app
+
+
+app = create_app()
