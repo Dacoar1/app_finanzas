@@ -27,55 +27,64 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
   if (!assetId) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-      <div className="w-full max-w-2xl rounded-2xl bg-[#111827] border border-slate-800 shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-4">
+      <div className="w-full max-w-2xl rounded-[28px] lg-sheet overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-hairline)]">
           <div>
-            <h2 className="text-base font-semibold text-white">
+            <h2 className="text-base font-semibold text-[var(--text-primary)]">
               Lotes FIFO · {detail?.asset_name ?? "Cargando..."}
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[var(--text-muted)]">
               Fechas de adquisición originales (incluye arrastre de traspasos)
             </p>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-white cursor-pointer">
+          <button
+            onClick={onClose}
+            className="p-1 rounded-full hover:bg-[var(--surface-hover)] text-[var(--text-muted)] cursor-pointer"
+          >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="p-5 space-y-5 max-h-[75vh] overflow-y-auto">
+        <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
           {loading ? (
-            <div className="text-sm text-slate-400 py-8 text-center">Cargando lotes FIFO...</div>
+            <div className="text-sm text-[var(--text-muted)] py-8 text-center">Cargando lotes FIFO...</div>
           ) : !detail ? (
-            <div className="text-sm text-rose-400 py-8 text-center">No se pudieron cargar los lotes.</div>
+            <div className="text-sm text-[var(--accent-negative)] py-8 text-center">
+              No se pudieron cargar los lotes.
+            </div>
           ) : (
             <>
               <div>
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
                   Lotes abiertos ({detail.open_lots.length})
                 </h3>
                 {detail.open_lots.length === 0 ? (
-                  <p className="text-xs text-slate-500">Sin participaciones abiertas.</p>
+                  <p className="text-xs text-[var(--text-muted)]">Sin participaciones abiertas.</p>
                 ) : (
-                  <div className="overflow-x-auto rounded-xl border border-slate-800">
+                  <div className="overflow-x-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-card)]">
                     <table className="w-full text-xs text-left">
-                      <thead className="bg-slate-900/90 text-slate-400">
+                      <thead className="bg-[var(--surface-subtle)] text-[var(--text-muted)]">
                         <tr>
-                          <th className="px-3 py-2">Fecha adq.</th>
-                          <th className="px-3 py-2">Plataforma</th>
-                          <th className="px-3 py-2 text-right">Cantidad</th>
-                          <th className="px-3 py-2 text-right">Coste base</th>
-                          <th className="px-3 py-2 text-right">Ref. fiscal</th>
+                          <th className="px-3.5 py-2.5 font-medium">Fecha adq.</th>
+                          <th className="px-3.5 py-2.5 font-medium">Plataforma</th>
+                          <th className="px-3.5 py-2.5 text-right font-medium">Cantidad</th>
+                          <th className="px-3.5 py-2.5 text-right font-medium">Coste base</th>
+                          <th className="px-3.5 py-2.5 text-right font-medium">Ref. fiscal</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-800/70">
+                      <tbody className="divide-y divide-[var(--border-hairline)] tabular-nums">
                         {detail.open_lots.map((l, idx) => (
                           <tr key={idx}>
-                            <td className="px-3 py-2 text-slate-200">{formatDate(l.acq_date)}</td>
-                            <td className="px-3 py-2 text-slate-400">{PLATFORM_LABELS[l.platform] ?? l.platform}</td>
-                            <td className="px-3 py-2 text-right font-mono">{formatQty(l.quantity)}</td>
-                            <td className="px-3 py-2 text-right">{formatEur(l.cost_eur, hideAmounts)}</td>
-                            <td className="px-3 py-2 text-right text-slate-400">
+                            <td className="px-3.5 py-2.5 text-[var(--text-primary)]">{formatDate(l.acq_date)}</td>
+                            <td className="px-3.5 py-2.5 text-[var(--text-secondary)]">
+                              {PLATFORM_LABELS[l.platform] ?? l.platform}
+                            </td>
+                            <td className="px-3.5 py-2.5 text-right font-mono">{formatQty(l.quantity)}</td>
+                            <td className="px-3.5 py-2.5 text-right font-medium">
+                              {formatEur(l.cost_eur, hideAmounts)}
+                            </td>
+                            <td className="px-3.5 py-2.5 text-right text-[var(--text-muted)]">
                               {l.fiscal_ref_eur ? formatEur(l.fiscal_ref_eur, hideAmounts) : "—"}
                             </td>
                           </tr>
@@ -87,37 +96,37 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
               </div>
 
               <div>
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
                   Plusvalías / Minusvalías realizadas ({detail.realized_events.length})
                 </h3>
                 {detail.realized_events.length === 0 ? (
-                  <p className="text-xs text-slate-500">Sin ventas realizadas todavía.</p>
+                  <p className="text-xs text-[var(--text-muted)]">Sin ventas realizadas todavía.</p>
                 ) : (
-                  <div className="overflow-x-auto rounded-xl border border-slate-800">
+                  <div className="overflow-x-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-card)]">
                     <table className="w-full text-xs text-left">
-                      <thead className="bg-slate-900/90 text-slate-400">
+                      <thead className="bg-[var(--surface-subtle)] text-[var(--text-muted)]">
                         <tr>
-                          <th className="px-3 py-2">Venta</th>
-                          <th className="px-3 py-2">Adq. FIFO</th>
-                          <th className="px-3 py-2 text-right">Cant.</th>
-                          <th className="px-3 py-2 text-right">Coste</th>
-                          <th className="px-3 py-2 text-right">Venta</th>
-                          <th className="px-3 py-2 text-right">P&L</th>
+                          <th className="px-3.5 py-2.5 font-medium">Venta</th>
+                          <th className="px-3.5 py-2.5 font-medium">Adq. FIFO</th>
+                          <th className="px-3.5 py-2.5 text-right font-medium">Cant.</th>
+                          <th className="px-3.5 py-2.5 text-right font-medium">Coste</th>
+                          <th className="px-3.5 py-2.5 text-right font-medium">Venta</th>
+                          <th className="px-3.5 py-2.5 text-right font-medium">P&L</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-800/70">
+                      <tbody className="divide-y divide-[var(--border-hairline)] tabular-nums">
                         {detail.realized_events.map((ev, idx) => {
                           const pnl = toNum(ev.realized_pnl_eur);
                           return (
                             <tr key={idx}>
-                              <td className="px-3 py-2">{formatDate(ev.sell_date)}</td>
-                              <td className="px-3 py-2 text-slate-400">{formatDate(ev.acq_date)}</td>
-                              <td className="px-3 py-2 text-right font-mono">{formatQty(ev.quantity)}</td>
-                              <td className="px-3 py-2 text-right">{formatEur(ev.cost_eur, hideAmounts)}</td>
-                              <td className="px-3 py-2 text-right">{formatEur(ev.proceeds_eur, hideAmounts)}</td>
+                              <td className="px-3.5 py-2.5">{formatDate(ev.sell_date)}</td>
+                              <td className="px-3.5 py-2.5 text-[var(--text-muted)]">{formatDate(ev.acq_date)}</td>
+                              <td className="px-3.5 py-2.5 text-right font-mono">{formatQty(ev.quantity)}</td>
+                              <td className="px-3.5 py-2.5 text-right">{formatEur(ev.cost_eur, hideAmounts)}</td>
+                              <td className="px-3.5 py-2.5 text-right">{formatEur(ev.proceeds_eur, hideAmounts)}</td>
                               <td
-                                className={`px-3 py-2 text-right font-semibold ${
-                                  pnl >= 0 ? "text-emerald-400" : "text-rose-400"
+                                className={`px-3.5 py-2.5 text-right font-semibold ${
+                                  pnl >= 0 ? "text-[var(--accent-positive)]" : "text-[var(--accent-negative)]"
                                 }`}
                               >
                                 {formatEur(ev.realized_pnl_eur, hideAmounts)}

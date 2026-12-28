@@ -176,31 +176,36 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 overflow-y-auto">
-      <div className="w-full max-w-xl rounded-2xl bg-[#111827] border border-slate-800 shadow-2xl overflow-hidden my-auto">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800">
-          <h2 className="text-base font-semibold text-white">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-4 overflow-y-auto">
+      <div className="w-full max-w-xl rounded-[28px] lg-sheet overflow-hidden my-auto">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-hairline)]">
+          <h2 className="text-base font-semibold text-[var(--text-primary)]">
             {editingTx ? "Editar operación" : "Nueva operación"}
           </h2>
-          <button onClick={onClose} className="text-slate-400 hover:text-white cursor-pointer">
+          <button
+            onClick={onClose}
+            className="p-1 rounded-full hover:bg-[var(--surface-hover)] text-[var(--text-muted)] cursor-pointer"
+          >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
           {!editingTx && templates.length > 0 && (
             <div>
-              <label className="block text-xs text-slate-400 mb-1.5">Rellenar con plantilla (1 clic)</label>
+              <label className="block text-xs text-[var(--text-muted)] mb-1.5">
+                Rellenar con plantilla (1 clic)
+              </label>
               <div className="flex flex-wrap gap-1.5">
                 {templates.map((tpl) => (
                   <button
                     key={tpl.id}
                     type="button"
                     onClick={() => applyTemplate(tpl)}
-                    className={`px-2.5 py-1 rounded-lg text-xs border transition cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
                       selectedTemplateId === tpl.id
-                        ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-300"
-                        : "bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500"
+                        ? "lg-primary-btn"
+                        : "lg-pill-btn"
                     }`}
                   >
                     {tpl.name}
@@ -211,12 +216,14 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           )}
 
           {!editingTx && (
-            <div className="flex gap-2 bg-slate-900 p-1 rounded-xl border border-slate-800">
+            <div className="flex gap-1 lg-segmented p-1 rounded-full">
               <button
                 type="button"
                 onClick={() => setMode("single")}
-                className={`flex-1 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
-                  mode === "single" ? "bg-slate-800 text-white" : "text-slate-400"
+                className={`flex-1 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
+                  mode === "single"
+                    ? "lg-active-lens text-[var(--text-primary)] font-semibold"
+                    : "text-[var(--text-secondary)]"
                 }`}
               >
                 Operación simple
@@ -227,8 +234,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   setMode("transfer");
                   setPlatform("myinvestor");
                 }}
-                className={`flex-1 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
-                  mode === "transfer" ? "bg-slate-800 text-white" : "text-slate-400"
+                className={`flex-1 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
+                  mode === "transfer"
+                    ? "lg-active-lens text-[var(--text-primary)] font-semibold"
+                    : "text-[var(--text-secondary)]"
                 }`}
               >
                 Traspaso entre fondos (FIFO)
@@ -237,18 +246,18 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           )}
 
           {assets.length === 0 ? (
-            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs">
+            <div className="p-3.5 rounded-2xl bg-amber-500/12 border border-amber-500/30 text-[var(--accent-warn)] text-xs">
               Primero crea al menos un activo en la pestaña <strong>Activos</strong>.
             </div>
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">Plataforma</label>
+                  <label className="block text-xs text-[var(--text-secondary)] mb-1">Plataforma</label>
                   <select
                     value={platform}
                     onChange={(e) => setPlatform(e.target.value as PlatformType)}
-                    className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"
+                    className="w-full content-input px-3.5 py-2.5 text-sm"
                   >
                     <option value="myinvestor">MyInvestor</option>
                     <option value="trade_republic">Trade Republic</option>
@@ -259,11 +268,11 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
                 {mode === "single" ? (
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Tipo</label>
+                    <label className="block text-xs text-[var(--text-secondary)] mb-1">Tipo</label>
                     <select
                       value={txType}
                       onChange={(e) => setTxType(e.target.value as TxType)}
-                      className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"
+                      className="w-full content-input px-3.5 py-2.5 text-sm"
                     >
                       <option value="buy">Compra / Suscripción</option>
                       <option value="sell">Venta / Reembolso</option>
@@ -275,13 +284,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   </div>
                 ) : (
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Fecha salida</label>
+                    <label className="block text-xs text-[var(--text-secondary)] mb-1">Fecha salida</label>
                     <input
                       type="date"
                       value={tradeDate}
                       onChange={(e) => setTradeDate(e.target.value)}
                       required
-                      className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"
+                      className="w-full content-input px-3.5 py-2.5 text-sm"
                     />
                   </div>
                 )}
@@ -291,11 +300,11 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs text-slate-400 mb-1">Activo</label>
+                      <label className="block text-xs text-[var(--text-secondary)] mb-1">Activo</label>
                       <select
                         value={assetId}
                         onChange={(e) => setAssetId(Number(e.target.value))}
-                        className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"
+                        className="w-full content-input px-3.5 py-2.5 text-sm"
                       >
                         {assets.map((a) => (
                           <option key={a.id} value={a.id}>
@@ -305,20 +314,20 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs text-slate-400 mb-1">Fecha operación</label>
+                      <label className="block text-xs text-[var(--text-secondary)] mb-1">Fecha operación</label>
                       <input
                         type="date"
                         value={tradeDate}
                         onChange={(e) => setTradeDate(e.target.value)}
                         required
-                        className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"
+                        className="w-full content-input px-3.5 py-2.5 text-sm"
                       />
                     </div>
                   </div>
 
                   {txType === "split" ? (
                     <div>
-                      <label className="block text-xs text-slate-400 mb-1">
+                      <label className="block text-xs text-[var(--text-secondary)] mb-1">
                         Factor Split (ej. 10 para 10:1, 0.1 para contrasplit 1:10)
                       </label>
                       <input
@@ -327,40 +336,40 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                         required
                         value={splitRatio}
                         onChange={(e) => setSplitRatio(e.target.value)}
-                        className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"
+                        className="w-full content-input px-3.5 py-2.5 text-sm"
                       />
                     </div>
                   ) : txType === "dividend" ? (
                     <div className="grid grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-xs text-slate-400 mb-1">Bruto</label>
+                        <label className="block text-xs text-[var(--text-secondary)] mb-1">Bruto</label>
                         <input
                           type="number"
                           step="any"
                           value={grossAmount}
                           onChange={(e) => setGrossAmount(e.target.value)}
-                          className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"
+                          className="w-full content-input px-3.5 py-2.5 text-sm"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs text-slate-400 mb-1">Retención</label>
+                        <label className="block text-xs text-[var(--text-secondary)] mb-1">Retención</label>
                         <input
                           type="number"
                           step="any"
                           value={taxWithheld}
                           onChange={(e) => setTaxWithheld(e.target.value)}
-                          className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"
+                          className="w-full content-input px-3.5 py-2.5 text-sm"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs text-slate-400 mb-1">Neto EUR</label>
+                        <label className="block text-xs text-[var(--text-secondary)] mb-1">Neto EUR</label>
                         <input
                           type="number"
                           step="any"
                           required
                           value={netAmountEur}
                           onChange={(e) => setNetAmountEur(e.target.value)}
-                          className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"
+                          className="w-full content-input px-3.5 py-2.5 text-sm"
                         />
                       </div>
                     </div>
@@ -368,7 +377,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     <>
                       <div className="grid grid-cols-3 gap-3">
                         <div>
-                          <label className="block text-xs text-slate-400 mb-1">Cantidad / Part.</label>
+                          <label className="block text-xs text-[var(--text-secondary)] mb-1">Cantidad</label>
                           <input
                             type="number"
                             step="any"
@@ -386,11 +395,11 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                                 }
                               }
                             }}
-                            className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"
+                            className="w-full content-input px-3.5 py-2.5 text-sm"
                           />
                         </div>
                         <div>
-                          <label className="block text-xs text-slate-400 mb-1">Precio unitario</label>
+                          <label className="block text-xs text-[var(--text-secondary)] mb-1">Precio unit.</label>
                           <input
                             type="number"
                             step="any"
@@ -407,25 +416,25 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                                 }
                               }
                             }}
-                            className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"
+                            className="w-full content-input px-3.5 py-2.5 text-sm"
                           />
                         </div>
                         <div>
-                          <label className="block text-xs text-slate-400 mb-1">Comisiones</label>
+                          <label className="block text-xs text-[var(--text-secondary)] mb-1">Comisiones</label>
                           <input
                             type="number"
                             step="any"
                             value={fees}
                             onChange={(e) => setFees(e.target.value)}
-                            className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"
+                            className="w-full content-input px-3.5 py-2.5 text-sm"
                           />
                         </div>
                       </div>
 
                       <div className="grid grid-cols-3 gap-3">
                         <div>
-                          <label className="block text-xs text-slate-400 mb-1">
-                            {txType === "reward" ? "Coste bolsillo (€)" : "Importe Neto EUR"}
+                          <label className="block text-xs text-[var(--text-secondary)] mb-1">
+                            {txType === "reward" ? "Coste (€)" : "Neto EUR"}
                           </label>
                           <input
                             type="number"
@@ -433,33 +442,33 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                             disabled={txType === "reward"}
                             value={txType === "reward" ? "0" : netAmountEur}
                             onChange={(e) => setNetAmountEur(e.target.value)}
-                            className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white disabled:opacity-50"
+                            className="w-full content-input px-3.5 py-2.5 text-sm disabled:opacity-50"
                           />
                         </div>
                         <div>
-                          <label className="block text-xs text-slate-400 mb-1">Divisa</label>
+                          <label className="block text-xs text-[var(--text-secondary)] mb-1">Divisa</label>
                           <input
                             type="text"
                             value={currency}
                             onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-                            className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"
+                            className="w-full content-input px-3.5 py-2.5 text-sm"
                           />
                         </div>
                         <div>
-                          <label className="block text-xs text-slate-400 mb-1">FX a EUR</label>
+                          <label className="block text-xs text-[var(--text-secondary)] mb-1">FX a EUR</label>
                           <input
                             type="number"
                             step="any"
                             value={fxRate}
                             onChange={(e) => setFxRate(e.target.value)}
-                            className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"
+                            className="w-full content-input px-3.5 py-2.5 text-sm"
                           />
                         </div>
                       </div>
 
                       {txType === "reward" && (
                         <div>
-                          <label className="block text-xs text-slate-400 mb-1">
+                          <label className="block text-xs text-[var(--text-secondary)] mb-1">
                             Valor de mercado referencia fiscal EUR (opcional)
                           </label>
                           <input
@@ -468,7 +477,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                             value={marketRefEur}
                             onChange={(e) => setMarketRefEur(e.target.value)}
                             placeholder="Ej. 28.50"
-                            className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"
+                            className="w-full content-input px-3.5 py-2.5 text-sm"
                           />
                         </div>
                       )}
@@ -476,15 +485,14 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   )}
                 </>
               ) : (
-                /* Fund transfer dual-leg fields */
                 <div className="space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs text-slate-400 mb-1">Fondo origen (Salida)</label>
+                      <label className="block text-xs text-[var(--text-secondary)] mb-1">Fondo origen</label>
                       <select
                         value={assetId}
                         onChange={(e) => setAssetId(Number(e.target.value))}
-                        className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"
+                        className="w-full content-input px-3.5 py-2.5 text-sm"
                       >
                         {assets.map((a) => (
                           <option key={a.id} value={a.id}>
@@ -494,11 +502,11 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs text-slate-400 mb-1">Fondo destino (Entrada)</label>
+                      <label className="block text-xs text-[var(--text-secondary)] mb-1">Fondo destino</label>
                       <select
                         value={destAssetId}
                         onChange={(e) => setDestAssetId(Number(e.target.value))}
-                        className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"
+                        className="w-full content-input px-3.5 py-2.5 text-sm"
                       >
                         {assets.map((a) => (
                           <option key={a.id} value={a.id}>
@@ -510,35 +518,35 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   </div>
                   <div className="grid grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-xs text-slate-400 mb-1">Part. salidas</label>
+                      <label className="block text-xs text-[var(--text-secondary)] mb-1">Part. salidas</label>
                       <input
                         type="number"
                         step="any"
                         required
                         value={quantity}
                         onChange={(e) => setQuantity(e.target.value)}
-                        className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"
+                        className="w-full content-input px-3.5 py-2.5 text-sm"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-slate-400 mb-1">Part. recibidas</label>
+                      <label className="block text-xs text-[var(--text-secondary)] mb-1">Part. recibidas</label>
                       <input
                         type="number"
                         step="any"
                         required
                         value={inQuantity}
                         onChange={(e) => setInQuantity(e.target.value)}
-                        className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"
+                        className="w-full content-input px-3.5 py-2.5 text-sm"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-slate-400 mb-1">Fecha entrada</label>
+                      <label className="block text-xs text-[var(--text-secondary)] mb-1">Fecha entrada</label>
                       <input
                         type="date"
                         required
                         value={inDate}
                         onChange={(e) => setInDate(e.target.value)}
-                        className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"
+                        className="w-full content-input px-3.5 py-2.5 text-sm"
                       />
                     </div>
                   </div>
@@ -546,23 +554,24 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               )}
 
               <div>
-                <label className="block text-xs text-slate-400 mb-1">Notas (opcional)</label>
+                <label className="block text-xs text-[var(--text-secondary)] mb-1">Notas (opcional)</label>
                 <input
                   type="text"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"
+                  className="w-full content-input px-3.5 py-2.5 text-sm"
                 />
               </div>
 
               {editingTx?.source === "email" && (
-                <p className="text-xs text-sky-300/90 bg-sky-500/10 border border-sky-500/20 rounded-xl p-2.5">
-                  Este movimiento proviene de correo. Al guardar se marcará como <strong>edición manual protegida</strong> y ninguna sincronización futura lo sobrescribirá.
+                <p className="text-xs text-[var(--accent-info)] bg-sky-500/10 border border-sky-500/20 rounded-2xl p-3">
+                  Este movimiento proviene de correo. Al guardar se marcará como{" "}
+                  <strong>edición manual protegida</strong> y ninguna sincronización futura lo sobrescribirá.
                 </p>
               )}
 
               {error && (
-                <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs">
+                <div className="p-3 rounded-2xl bg-rose-500/12 border border-rose-500/30 text-[var(--accent-negative)] text-xs">
                   {error}
                 </div>
               )}
@@ -571,14 +580,14 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm cursor-pointer"
+                  className="px-4 py-2 rounded-full lg-pill-btn text-xs font-medium cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 rounded-full lg-primary-btn font-semibold text-xs cursor-pointer disabled:opacity-50"
                 >
                   {saving ? "Guardando..." : "Guardar"}
                 </button>

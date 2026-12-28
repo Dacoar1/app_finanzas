@@ -1,9 +1,11 @@
 import React, { useState } from "react";
-import { Lock, TrendingUp } from "lucide-react";
+import { Lock, Monitor, Moon, Sun, TrendingUp } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
 
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
+  const { mode, cycleTheme } = useTheme();
   const [username, setUsername] = useState("admin");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -23,21 +25,43 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#090d16] px-4">
-      <div className="w-full max-w-sm rounded-3xl bg-[#0f172a] border border-slate-800 p-7 shadow-2xl">
-        <div className="flex flex-col items-center text-center mb-6">
-          <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-sky-500 flex items-center justify-center shadow-lg shadow-emerald-950/60 mb-3">
-            <TrendingUp className="h-7 w-7 text-slate-950 stroke-[2.5]" />
+    <div className="relative min-h-screen flex items-center justify-center px-4">
+      <div className="ambient-canvas" aria-hidden="true" />
+
+      <button
+        type="button"
+        onClick={cycleTheme}
+        className="fixed top-5 right-5 z-20 lg-pill-btn rounded-full p-2.5 cursor-pointer"
+        title="Cambiar tema Claro / Oscuro / Auto"
+      >
+        {mode === "light" ? (
+          <Sun className="h-4 w-4 text-amber-500" />
+        ) : mode === "dark" ? (
+          <Moon className="h-4 w-4 text-sky-400" />
+        ) : (
+          <Monitor className="h-4 w-4" />
+        )}
+      </button>
+
+      <div className="relative z-10 w-full max-w-sm rounded-[32px] lg-sheet p-8">
+        <div className="flex flex-col items-center text-center mb-7">
+          <div className="h-16 w-16 rounded-[22px] bg-gradient-to-br from-emerald-400 via-teal-500 to-sky-500 flex items-center justify-center shadow-xl shadow-emerald-500/30 mb-4">
+            <TrendingUp className="h-8 w-8 text-white stroke-[2.4]" />
           </div>
-          <h1 className="text-xl font-bold text-white">Mis Inversiones</h1>
-          <p className="text-xs text-slate-400 mt-1">
-            Acceso privado · MyInvestor, Trade Republic y Crypto.com
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+            Mis Inversiones
+          </h1>
+          <p className="text-xs text-[var(--text-muted)] mt-1.5">
+            MyInvestor · Trade Republic · Crypto.com
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="username" className="block text-xs font-medium text-slate-400 mb-1.5">
+            <label
+              htmlFor="username"
+              className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5"
+            >
               Usuario
             </label>
             <input
@@ -48,12 +72,15 @@ export const LoginPage: React.FC = () => {
               required
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
+              className="w-full content-input px-3.5 py-2.5 text-sm"
             />
           </div>
 
           <div>
-            <label htmlFor="password" className="block text-xs font-medium text-slate-400 mb-1.5">
+            <label
+              htmlFor="password"
+              className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5"
+            >
               Contraseña
             </label>
             <input
@@ -64,12 +91,12 @@ export const LoginPage: React.FC = () => {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
+              className="w-full content-input px-3.5 py-2.5 text-sm"
             />
           </div>
 
           {error && (
-            <div className="rounded-xl bg-rose-500/15 border border-rose-500/30 px-3 py-2 text-xs text-rose-300">
+            <div className="rounded-2xl bg-rose-500/12 border border-rose-500/30 px-3.5 py-2.5 text-xs text-[var(--accent-negative)]">
               {error}
             </div>
           )}
@@ -77,7 +104,7 @@ export const LoginPage: React.FC = () => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition cursor-pointer disabled:opacity-50"
+            className="w-full flex items-center justify-center gap-2 py-3 rounded-full lg-primary-btn font-semibold text-sm cursor-pointer disabled:opacity-50 mt-2"
           >
             <Lock className="h-4 w-4" />
             {loading ? "Verificando..." : "Entrar"}

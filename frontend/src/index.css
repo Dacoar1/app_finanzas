@@ -1,18 +1,268 @@
 @import "tailwindcss";
 
+/* ============================================================================
+ * Apple Liquid Glass Design System (Adaptive Light / Dark + Accessibility HIG)
+ * Strict 2-layer architecture:
+ *  1) Content Layer: crisp, high-legibility surfaces over subtle ambient canvas
+ *  2) Control/Navigation Layer: floating Liquid Glass with specular rim & lensing
+ * ============================================================================ */
+
+:root {
+  color-scheme: light;
+
+  /* Ambient Canvas */
+  --canvas-bg: #f2f4f8;
+  --ambient-orb-1: rgba(16, 185, 129, 0.16);
+  --ambient-orb-2: rgba(56, 189, 248, 0.18);
+  --ambient-orb-3: rgba(129, 140, 248, 0.14);
+
+  /* Content Layer (Crisp, opaque/near-opaque — never muddy glass-on-glass) */
+  --surface-card: rgba(255, 255, 255, 0.92);
+  --surface-subtle: rgba(241, 245, 249, 0.85);
+  --surface-hover: rgba(15, 23, 42, 0.04);
+  --surface-input: rgba(255, 255, 255, 0.95);
+  --border-hairline: rgba(15, 23, 42, 0.08);
+  --border-input: rgba(15, 23, 42, 0.14);
+  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.08);
+
+  /* Typography */
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+
+  /* Liquid Glass Control Layer (Floating nav, pills, toolbars, sheets) */
+  --lg-bg: rgba(255, 255, 255, 0.62);
+  --lg-bg-strong: rgba(255, 255, 255, 0.78);
+  --lg-border: rgba(255, 255, 255, 0.78);
+  --lg-border-outer: rgba(15, 23, 42, 0.08);
+  --lg-specular-top: rgba(255, 255, 255, 0.95);
+  --lg-specular-bottom: rgba(15, 23, 42, 0.06);
+  --lg-active-lens: rgba(255, 255, 255, 0.88);
+  --lg-active-shadow: 0 2px 10px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 1);
+  --lg-shadow: 0 14px 36px -10px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.06);
+  --lg-sheet-shadow: 0 28px 64px -12px rgba(15, 23, 42, 0.24), 0 4px 16px rgba(15, 23, 42, 0.08);
+
+  /* Accents */
+  --accent-primary: #059669;
+  --accent-primary-hover: #047857;
+  --accent-positive: #059669;
+  --accent-negative: #e11d48;
+  --accent-info: #0284c7;
+  --accent-warn: #d97706;
+  --chart-grid: rgba(15, 23, 42, 0.07);
+  --chart-axis: #64748b;
+}
+
+html.dark {
+  color-scheme: dark;
+
+  /* Ambient Canvas */
+  --canvas-bg: #070b14;
+  --ambient-orb-1: rgba(16, 185, 129, 0.14);
+  --ambient-orb-2: rgba(56, 189, 248, 0.12);
+  --ambient-orb-3: rgba(99, 102, 241, 0.12);
+
+  /* Content Layer */
+  --surface-card: rgba(17, 24, 39, 0.86);
+  --surface-subtle: rgba(30, 41, 59, 0.52);
+  --surface-hover: rgba(255, 255, 255, 0.05);
+  --surface-input: rgba(15, 23, 42, 0.85);
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-input: rgba(255, 255, 255, 0.14);
+  --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 12px 30px -14px rgba(0, 0, 0, 0.55);
+
+  /* Typography */
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  /* Liquid Glass Control Layer */
+  --lg-bg: rgba(22, 30, 46, 0.56);
+  --lg-bg-strong: rgba(22, 30, 46, 0.78);
+  --lg-border: rgba(255, 255, 255, 0.16);
+  --lg-border-outer: rgba(0, 0, 0, 0.4);
+  --lg-specular-top: rgba(255, 255, 255, 0.32);
+  --lg-specular-bottom: rgba(255, 255, 255, 0.05);
+  --lg-active-lens: rgba(255, 255, 255, 0.14);
+  --lg-active-shadow: 0 2px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0.5px rgba(255, 255, 255, 0.28);
+  --lg-shadow: 0 20px 44px -10px rgba(0, 0, 0, 0.55), 0 2px 10px rgba(0, 0, 0, 0.3);
+  --lg-sheet-shadow: 0 32px 72px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.12);
+
+  /* Accents */
+  --accent-primary: #10b981;
+  --accent-primary-hover: #34d399;
+  --accent-positive: #34d399;
+  --accent-negative: #fb7185;
+  --accent-info: #38bdf8;
+  --accent-warn: #fbbf24;
+  --chart-grid: rgba(148, 163, 184, 0.12);
+  --chart-axis: #94a3b8;
+}
+
 @layer base {
   html,
   body {
-    background-color: #090d16;
-    color: #f1f5f9;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    background-color: var(--canvas-bg);
+    color: var(--text-primary);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100%;
+    transition: background-color 0.25s ease, color 0.25s ease;
   }
 }
 
+/* Subtle atmospheric orbs behind content so Liquid Glass controls refract real color */
+.ambient-canvas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(46% 38% at 14% 8%, var(--ambient-orb-1), transparent 72%),
+    radial-gradient(42% 36% at 86% 12%, var(--ambient-orb-2), transparent 72%),
+    radial-gradient(48% 42% at 52% 96%, var(--ambient-orb-3), transparent 74%);
+}
+
+/* === Content Layer Surface (Clean Apple Wallet / Stocks cards) === */
+.content-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-hairline);
+  border-radius: 24px;
+  box-shadow: var(--card-shadow);
+}
+
+.content-input {
+  background: var(--surface-input);
+  border: 1px solid var(--border-input);
+  color: var(--text-primary);
+  border-radius: 14px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.content-input:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+}
+
+/* === Liquid Glass Control Layer (Floating Nav, Pills, Toolbars, Sheets) === */
+.lg-glass {
+  position: relative;
+  background: var(--lg-bg);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid var(--lg-border);
+  box-shadow:
+    var(--lg-shadow),
+    inset 0 1px 0.5px var(--lg-specular-top),
+    inset 0 -1px 0.5px var(--lg-specular-bottom);
+  transform: translateZ(0);
+}
+
+.lg-sheet {
+  position: relative;
+  background: var(--lg-bg-strong);
+  backdrop-filter: blur(36px) saturate(200%);
+  -webkit-backdrop-filter: blur(36px) saturate(200%);
+  border: 1px solid var(--lg-border);
+  box-shadow:
+    var(--lg-sheet-shadow),
+    inset 0 1px 0.5px var(--lg-specular-top);
+  animation: lgSheetIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lg-pill-btn {
+  position: relative;
+  background: var(--lg-bg);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid var(--lg-border);
+  box-shadow:
+    0 4px 16px -4px rgba(15, 23, 42, 0.14),
+    inset 0 1px 0.5px var(--lg-specular-top);
+  color: var(--text-primary);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+}
+
+.lg-pill-btn:hover {
+  transform: translateY(-0.5px);
+}
+
+.lg-pill-btn:active {
+  transform: scale(0.95);
+}
+
+.lg-active-lens {
+  background: var(--lg-active-lens);
+  box-shadow: var(--lg-active-shadow);
+}
+
+.lg-segmented {
+  background: var(--lg-bg);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--lg-border);
+  box-shadow: inset 0 1px 0.5px var(--lg-specular-top);
+}
+
+.lg-primary-btn {
+  background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  box-shadow:
+    0 8px 22px -6px rgba(16, 185, 129, 0.55),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.45);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
+}
+
+.lg-primary-btn:hover {
+  filter: brightness(1.06);
+}
+
+.lg-primary-btn:active {
+  transform: scale(0.96);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
 .safe-bottom {
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
 .safe-top {
   padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+@keyframes lgSheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Apple Accessibility HIG: Reduced Transparency & Reduced Motion */
+@media (prefers-reduced-transparency: reduce) {
+  .lg-glass,
+  .lg-sheet,
+  .lg-pill-btn,
+  .lg-segmented {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--surface-card) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-sheet,
+  .lg-pill-btn,
+  .lg-primary-btn {
+    animation: none !important;
+    transition: none !important;
+  }
 }

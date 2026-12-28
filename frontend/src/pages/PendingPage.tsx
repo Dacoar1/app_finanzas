@@ -96,15 +96,17 @@ export const PendingPage: React.FC<PendingPageProps> = ({ assets, refreshSignal,
 
   return (
     <div className="space-y-4">
-      <div className="text-xs text-slate-400">
+      <div className="text-xs text-[var(--text-muted)] px-1">
         Aquí solo llegan los correos cuyo formato no se pudo parsear al 100 % o traspasos que requieren confirmación.
       </div>
 
       {items.length === 0 ? (
-        <div className="rounded-2xl bg-[#0f172a] border border-slate-800 p-10 text-center">
-          <CheckCircle2 className="h-8 w-8 text-emerald-400 mx-auto mb-2" />
-          <div className="text-sm font-medium text-white">Bandeja al día</div>
-          <p className="text-xs text-slate-400 mt-1">
+        <div className="content-card p-12 text-center">
+          <div className="h-12 w-12 rounded-full bg-emerald-500/15 flex items-center justify-center mx-auto mb-3">
+            <CheckCircle2 className="h-6 w-6 text-[var(--accent-positive)]" />
+          </div>
+          <div className="text-sm font-semibold text-[var(--text-primary)]">Bandeja al día</div>
+          <p className="text-xs text-[var(--text-muted)] mt-1">
             No hay correos con errores de parseo ni traspasos pendientes de revisión.
           </p>
         </div>
@@ -115,23 +117,23 @@ export const PendingPage: React.FC<PendingPageProps> = ({ assets, refreshSignal,
               <div
                 key={item.id}
                 onClick={() => openApprove(item)}
-                className={`rounded-2xl bg-[#0f172a] border p-4 cursor-pointer transition ${
-                  selected?.id === item.id
-                    ? "border-amber-500/60 bg-amber-500/5"
-                    : "border-slate-800 hover:border-slate-700"
+                className={`content-card p-4 cursor-pointer transition ${
+                  selected?.id === item.id ? "ring-2 ring-amber-500/50" : "hover:bg-[var(--surface-hover)]"
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <AlertCircle className="h-4 w-4 text-amber-400 shrink-0" />
-                      <span className="text-sm font-medium text-white truncate">{item.subject || "(Sin asunto)"}</span>
+                      <AlertCircle className="h-4 w-4 text-[var(--accent-warn)] shrink-0" />
+                      <span className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                        {item.subject || "(Sin asunto)"}
+                      </span>
                     </div>
-                    <div className="text-xs text-slate-400 mt-1">
+                    <div className="text-xs text-[var(--text-muted)] mt-1">
                       {formatDate(item.received_at)} · {item.detected_platform ?? "Desconocida"} · {item.status}
                     </div>
                     {item.error_message && (
-                      <div className="text-xs text-amber-300/90 mt-1.5">{item.error_message}</div>
+                      <div className="text-xs text-[var(--accent-warn)] mt-1.5">{item.error_message}</div>
                     )}
                   </div>
                   <button
@@ -139,7 +141,7 @@ export const PendingPage: React.FC<PendingPageProps> = ({ assets, refreshSignal,
                       e.stopPropagation();
                       void handleDismiss(item.id);
                     }}
-                    className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-rose-400 cursor-pointer"
+                    className="p-1.5 rounded-full hover:bg-[var(--surface-hover)] text-[var(--text-muted)] hover:text-[var(--accent-negative)] cursor-pointer"
                     title="Descartar"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -150,20 +152,20 @@ export const PendingPage: React.FC<PendingPageProps> = ({ assets, refreshSignal,
           </div>
 
           {selected && (
-            <div className="rounded-2xl bg-[#0f172a] border border-slate-800 p-5 space-y-4">
-              <h3 className="text-sm font-semibold text-white">Revisar y consolidar</h3>
-              <pre className="text-[11px] text-slate-300 bg-slate-950 border border-slate-800 rounded-xl p-3 max-h-48 overflow-auto whitespace-pre-wrap">
+            <div className="lg-sheet rounded-[28px] p-5 space-y-4">
+              <h3 className="text-sm font-semibold text-[var(--text-primary)]">Revisar y consolidar</h3>
+              <pre className="text-[11px] text-[var(--text-secondary)] bg-[var(--surface-subtle)] border border-[var(--border-hairline)] rounded-2xl p-3 max-h-48 overflow-auto whitespace-pre-wrap">
                 {selected.raw_body_text}
               </pre>
 
               <form onSubmit={handleApprove} className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Plataforma</label>
+                    <label className="block text-xs text-[var(--text-muted)] mb-1">Plataforma</label>
                     <select
                       value={platform}
                       onChange={(e) => setPlatform(e.target.value as PlatformType)}
-                      className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white"
+                      className="w-full content-input px-3 py-2 text-xs"
                     >
                       <option value="myinvestor">MyInvestor</option>
                       <option value="trade_republic">Trade Republic</option>
@@ -172,11 +174,11 @@ export const PendingPage: React.FC<PendingPageProps> = ({ assets, refreshSignal,
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Tipo</label>
+                    <label className="block text-xs text-[var(--text-muted)] mb-1">Tipo</label>
                     <select
                       value={txType}
                       onChange={(e) => setTxType(e.target.value as TxType)}
-                      className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white"
+                      className="w-full content-input px-3 py-2 text-xs"
                     >
                       <option value="buy">Compra</option>
                       <option value="sell">Venta</option>
@@ -189,11 +191,11 @@ export const PendingPage: React.FC<PendingPageProps> = ({ assets, refreshSignal,
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Activo</label>
+                    <label className="block text-xs text-[var(--text-muted)] mb-1">Activo</label>
                     <select
                       value={assetId}
                       onChange={(e) => setAssetId(Number(e.target.value))}
-                      className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white"
+                      className="w-full content-input px-3 py-2 text-xs"
                     >
                       {assets.map((a) => (
                         <option key={a.id} value={a.id}>
@@ -203,55 +205,55 @@ export const PendingPage: React.FC<PendingPageProps> = ({ assets, refreshSignal,
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Fecha</label>
+                    <label className="block text-xs text-[var(--text-muted)] mb-1">Fecha</label>
                     <input
                       type="date"
                       value={tradeDate}
                       onChange={(e) => setTradeDate(e.target.value)}
-                      className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white"
+                      className="w-full content-input px-3 py-2 text-xs"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Cantidad</label>
+                    <label className="block text-xs text-[var(--text-muted)] mb-1">Cantidad</label>
                     <input
                       type="number"
                       step="any"
                       required
                       value={quantity}
                       onChange={(e) => setQuantity(e.target.value)}
-                      className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white"
+                      className="w-full content-input px-3 py-2 text-xs"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Precio</label>
+                    <label className="block text-xs text-[var(--text-muted)] mb-1">Precio</label>
                     <input
                       type="number"
                       step="any"
                       value={unitPrice}
                       onChange={(e) => setUnitPrice(e.target.value)}
-                      className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white"
+                      className="w-full content-input px-3 py-2 text-xs"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Neto EUR</label>
+                    <label className="block text-xs text-[var(--text-muted)] mb-1">Neto EUR</label>
                     <input
                       type="number"
                       step="any"
                       value={netEur}
                       onChange={(e) => setNetEur(e.target.value)}
-                      className="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white"
+                      className="w-full content-input px-3 py-2 text-xs"
                     />
                   </div>
                 </div>
 
-                {error && <div className="text-xs text-rose-400">{error}</div>}
+                {error && <div className="text-xs text-[var(--accent-negative)]">{error}</div>}
 
                 <button
                   type="submit"
-                  className="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs cursor-pointer"
+                  className="w-full py-2.5 rounded-full lg-primary-btn font-semibold text-xs cursor-pointer"
                 >
                   Aprobar e incorporar al ledger
                 </button>

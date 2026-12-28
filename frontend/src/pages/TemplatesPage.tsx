@@ -53,13 +53,14 @@ export const TemplatesPage: React.FC<TemplatesPageProps> = ({
 
   return (
     <div className="space-y-6">
-      <form
-        onSubmit={handleCreate}
-        className="rounded-2xl bg-[#0f172a] border border-slate-800 p-4 sm:p-5 space-y-3"
-      >
-        <h2 className="text-sm font-semibold text-white">Nueva plantilla recurrente (1 clic)</h2>
+      <form onSubmit={handleCreate} className="content-card p-5 space-y-3.5">
+        <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+          Nueva plantilla recurrente (1 clic)
+        </h2>
         {assets.length === 0 ? (
-          <p className="text-xs text-amber-300">Crea primero un activo en la pestaña Activos.</p>
+          <p className="text-xs text-[var(--accent-warn)]">
+            Crea primero un activo en la pestaña Activos.
+          </p>
         ) : (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -69,12 +70,12 @@ export const TemplatesPage: React.FC<TemplatesPageProps> = ({
                 placeholder="Ej. Aportación mensual Oro TR"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white"
+                className="content-input px-3.5 py-2.5 text-xs"
               />
               <select
                 value={platform}
                 onChange={(e) => setPlatform(e.target.value as PlatformType)}
-                className="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white"
+                className="content-input px-3.5 py-2.5 text-xs"
               >
                 <option value="trade_republic">Trade Republic</option>
                 <option value="myinvestor">MyInvestor</option>
@@ -84,7 +85,7 @@ export const TemplatesPage: React.FC<TemplatesPageProps> = ({
               <select
                 value={assetId || assets[0]?.id}
                 onChange={(e) => setAssetId(Number(e.target.value))}
-                className="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white"
+                className="content-input px-3.5 py-2.5 text-xs"
               >
                 {assets.map((a) => (
                   <option key={a.id} value={a.id}>
@@ -101,7 +102,7 @@ export const TemplatesPage: React.FC<TemplatesPageProps> = ({
                 placeholder="Importe habitual (€)"
                 value={defaultAmount}
                 onChange={(e) => setDefaultAmount(e.target.value)}
-                className="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white"
+                className="content-input px-3.5 py-2.5 text-xs"
               />
               <input
                 type="number"
@@ -109,13 +110,14 @@ export const TemplatesPage: React.FC<TemplatesPageProps> = ({
                 placeholder="Comisión (€)"
                 value={defaultFees}
                 onChange={(e) => setDefaultFees(e.target.value)}
-                className="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white"
+                className="content-input px-3.5 py-2.5 text-xs"
               />
-              <div className="flex items-center gap-2 text-xs text-slate-300">
+              <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
                 <input
                   type="checkbox"
                   checked={reminderEnabled}
                   onChange={(e) => setReminderEnabled(e.target.checked)}
+                  className="accent-emerald-500"
                 />
                 <span>Aviso día</span>
                 <input
@@ -125,12 +127,12 @@ export const TemplatesPage: React.FC<TemplatesPageProps> = ({
                   disabled={!reminderEnabled}
                   value={reminderDay}
                   onChange={(e) => setReminderDay(e.target.value)}
-                  className="w-14 rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-xs text-white disabled:opacity-40"
+                  className="w-14 content-input px-2 py-1.5 text-xs disabled:opacity-40"
                 />
               </div>
               <button
                 type="submit"
-                className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs py-2 cursor-pointer"
+                className="flex items-center justify-center gap-1.5 rounded-full lg-primary-btn font-semibold text-xs py-2.5 cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
                 Guardar plantilla
@@ -140,26 +142,26 @@ export const TemplatesPage: React.FC<TemplatesPageProps> = ({
         )}
       </form>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
         {templates.map((tpl) => (
           <div
             key={tpl.id}
-            className="rounded-2xl bg-[#0f172a] border border-slate-800 p-4 flex items-center justify-between gap-3"
+            className="content-card p-4 flex items-center justify-between gap-3"
           >
-            <div>
-              <div className="text-sm font-semibold text-white flex items-center gap-2">
-                {tpl.name}
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-2 flex-wrap">
+                <span>{tpl.name}</span>
                 {tpl.is_due_this_month && (
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px]">
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-[var(--accent-positive)] text-[10px] font-semibold">
                     Toca este mes
                   </span>
                 )}
               </div>
-              <div className="text-xs text-slate-400 mt-1">
+              <div className="text-xs text-[var(--text-secondary)] mt-1 tabular-nums">
                 {PLATFORM_LABELS[tpl.platform]} · {tpl.asset_name} · {formatEur(tpl.default_amount_eur, false)}
               </div>
               {tpl.reminder_enabled && tpl.reminder_day_of_month && (
-                <div className="text-[11px] text-slate-500 mt-1 flex items-center gap-1">
+                <div className="text-[11px] text-[var(--text-muted)] mt-1 flex items-center gap-1">
                   <Bell className="h-3 w-3" />
                   Recordatorio el día {tpl.reminder_day_of_month} de cada mes
                 </div>
@@ -168,14 +170,14 @@ export const TemplatesPage: React.FC<TemplatesPageProps> = ({
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 onClick={() => onUseTemplate(tpl)}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-xs font-medium cursor-pointer"
+                className="flex items-center gap-1 px-3.5 py-1.5 rounded-full lg-primary-btn text-xs font-semibold cursor-pointer"
               >
-                <Play className="h-3.5 w-3.5" />
+                <Play className="h-3 w-3" />
                 Usar
               </button>
               <button
                 onClick={() => void handleDelete(tpl.id)}
-                className="p-1.5 rounded-xl hover:bg-slate-800 text-rose-400 cursor-pointer"
+                className="p-2 rounded-full hover:bg-[var(--surface-hover)] text-[var(--accent-negative)] cursor-pointer"
               >
                 <Trash2 className="h-4 w-4" />
               </button>

@@ -4,6 +4,7 @@ import { Layout, type TabKey } from "./components/Layout";
 import { TransactionModal } from "./components/TransactionModal";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { PrivacyProvider } from "./context/PrivacyContext";
+import { ThemeProvider } from "./context/ThemeContext";
 import { AssetsPage } from "./pages/AssetsPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LedgerPage } from "./pages/LedgerPage";
@@ -131,7 +132,7 @@ const RootGate: React.FC = () => {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#090d16] flex items-center justify-center text-sm text-slate-400">
+      <div className="min-h-screen flex items-center justify-center text-sm text-[var(--text-muted)]">
         Iniciando sesión segura...
       </div>
     );
@@ -140,11 +141,13 @@ const RootGate: React.FC = () => {
 };
 
 export const App: React.FC = () => (
-  <AuthProvider>
-    <PrivacyProvider>
-      <RootGate />
-    </PrivacyProvider>
-  </AuthProvider>
+  <ThemeProvider>
+    <AuthProvider>
+      <PrivacyProvider>
+        <RootGate />
+      </PrivacyProvider>
+    </AuthProvider>
+  </ThemeProvider>
 );
 
 export default App;
