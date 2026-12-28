@@ -86,7 +86,7 @@ async def fetch_crypto_price_eur(symbol: str, provider: str, client: httpx.Async
         try:
             pair = sym if sym.endswith("EUR") else f"{sym}EUR"
             resp = await client.get(
-                "https://api.binance.com/api/v3/ticker/price",
+                "https://data-api.binance.vision/api/v3/ticker/price",
                 params={"symbol": pair},
                 timeout=8.0,
             )
@@ -125,7 +125,7 @@ async def fetch_crypto_historical_eur_on_date(symbol: str, target_date: date, cl
 
     try:
         resp = await client.get(
-            "https://api.binance.com/api/v3/klines",
+            "https://data-api.binance.vision/api/v3/klines",
             params={"symbol": pair, "interval": "1d", "startTime": start_ms, "endTime": end_ms, "limit": 1},
             timeout=10.0,
         )
@@ -249,7 +249,7 @@ async def fetch_daily_history_eur(
         end_ms = int(datetime(end_date.year, end_date.month, end_date.day, 23, 59, 59, tzinfo=timezone.utc).timestamp() * 1000)
         try:
             resp = await client.get(
-                "https://api.binance.com/api/v3/klines",
+                "https://data-api.binance.vision/api/v3/klines",
                 params={"symbol": pair, "interval": "1d", "startTime": start_ms, "endTime": end_ms, "limit": 1000},
                 timeout=12.0,
             )
