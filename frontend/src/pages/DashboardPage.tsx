@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, Bell, ChevronRight } from "lucide-react";
+import { AlertTriangle, Bell, Check, ChevronRight } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip } from "recharts";
 import { apiFetch } from "../api/client";
 import { LotsModal } from "../components/LotsModal";
@@ -33,6 +33,12 @@ function assetBadgeLabel(name: string, assetClass: string): string {
   return name.slice(0, 3).toUpperCase();
 }
 
+function shortChipLabel(name: string): string {
+  const cleaned = name.replace(/\s*\([^)]*\)\s*/g, " ").trim();
+  if (cleaned.length <= 20) return cleaned;
+  return `${cleaned.slice(0, 19).trim()}…`;
+}
+
 export const DashboardPage: React.FC<DashboardPageProps> = ({
   summary,
   dueReminders,
@@ -41,19 +47,24 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const { hideAmounts } = usePrivacy();
   const { resolvedDark } = useTheme();
   const [range, setRange] = useState<string>("ALL");
+  const [selectedAssetIds, setSelectedAssetIds] = useState<number[]>([]);
   const [history, setHistory] = useState<HistoryPoint[]>([]);
   const [scrubPoint, setScrubPoint] = useState<{ date: string; valor: number; invertido: number } | null>(null);
   const [allocTab, setAllocTab] = useState<"platform" | "class">("platform");
   const [lotsAssetId, setLotsAssetId] = useState<number | null>(null);
 
+  const selectedKey = selectedAssetIds.slice().sort((a, b) => a - b).join(",");
+
   useEffect(() => {
-    apiFetch<HistoryPoint[]>(`/api/dashboard/history?range=${range}`)
+    const params = new URLSearchParams({ range });
+    if (selectedKey) params.set("asset_ids", selectedKey);
+    apiFetch<HistoryPoint[]>(`/api/dashboard/history?${params.toString()}`)
       .then((pts) => {
         setHistory(pts);
         setScrubPoint(null);
       })
       .catch(() => setHistory([]));
-  }, [range, summary?.total_value_eur]);
+  }, [range, selectedKey, summary?.total_value_eur]);
 
   if (!summary) {
     return (
@@ -63,22 +74,47 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     );
   }
 
+  const toggleAsset = (assetId: number) => {
+    setSelectedAssetIds((prev) =>
+      prev.includes(assetId) ? prev.filter((id) => id !== assetId) : [...prev, assetId]
+    );
+  };
+
   const chartData = history.map((p) => ({
     date: p.date,
     valor: Number(toNum(p.portfolio_value_eur).toFixed(2)),
     invertido: Number(toNum(p.invested_capital_eur).toFixed(2)),
   }));
 
-  const displayValue = scrubPoint ? scrubPoint.valor : toNum(summary.total_value_eur);
-  const displayInvested = scrubPoint ? scrubPoint.invertido : toNum(summary.total_invested_eur);
-  const displayPnl = scrubPoint ? scrubPoint.valor - scrubPoint.invertido : toNum(summary.unrealized_pnl_eur);
-  const displayPnlPct = scrubPoint
-    ? displayInvested > 0
-      ? (displayPnl / displayInvested) * 100
+  // Compute current totals for either full portfolio or accumulated selected assets
+  const isFiltered = selectedAssetIds.length > 0;
+  const activeHoldings = isFiltered
+    ? summary.holdings.filter((h) => selectedAssetIds.includes(h.asset_id))
+    : summary.holdings;
+
+  const currentVal = isFiltered
+    ? activeHoldings.reduce((acc, h) => acc + toNum(h.current_value_eur), 0)
+    : toNum(summary.total_value_eur);
+  const currentInv = isFiltered
+    ? activeHoldings.reduce((acc, h) => acc + toNum(h.cost_basis_eur), 0)
+    : toNum(summary.total_invested_eur);
+  const currentPnl = isFiltered ? currentVal - currentInv : toNum(summary.unrealized_pnl_eur);
+  const currentPnlPct = isFiltered
+    ? currentInv > 0
+      ? (currentPnl / currentInv) * 100
       : null
     : summary.unrealized_pnl_pct !== null
     ? toNum(summary.unrealized_pnl_pct)
     : null;
+
+  const displayValue = scrubPoint ? scrubPoint.valor : currentVal;
+  const displayInvested = scrubPoint ? scrubPoint.invertido : currentInv;
+  const displayPnl = scrubPoint ? scrubPoint.valor - scrubPoint.invertido : currentPnl;
+  const displayPnlPct = scrubPoint
+    ? displayInvested > 0
+      ? (displayPnl / displayInvested) * 100
+      : null
+    : currentPnlPct;
 
   const isPositive = displayPnl >= 0;
   const strokeColor = isPositive
@@ -88,6 +124,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     : resolvedDark
     ? "#FF453A"
     : "#D70015";
+  const investedStroke = resolvedDark ? "rgba(235, 235, 245, 0.42)" : "rgba(60, 60, 67, 0.36)";
 
   const realizedNum = toNum(summary.realized_pnl_eur);
   const xirrNum = summary.xirr_pct !== null ? toNum(summary.xirr_pct) : null;
@@ -117,6 +154,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       {/* === HERO BALANCE + EDGE-TO-EDGE SCRUBBING CHART (Trade Republic / Apple Stocks) === */}
       <section className="pt-1">
         <div className="px-0.5">
+          {isFiltered && (
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)] mb-1">
+              {selectedAssetIds.length === 1
+                ? activeHoldings[0]?.asset_name ?? "1 activo"
+                : `${selectedAssetIds.length} activos acumulados`}
+            </div>
+          )}
           <div className="text-[38px] sm:text-[44px] font-bold tracking-[-0.03em] leading-[1.08] tabular-nums text-[var(--label-primary)]">
             {formatEur(displayValue, hideAmounts)}
           </div>
@@ -130,17 +174,41 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               {scrubPoint ? formatDate(scrubPoint.date) : range === "ALL" ? "Histórico" : range}
             </span>
           </div>
+
+          {/* Minimalist Legend synced live with chart scrubbing */}
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[var(--label-secondary)] tabular-nums">
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className="inline-block w-3.5 h-[2.5px] rounded-full"
+                style={{ backgroundColor: strokeColor }}
+              />
+              <span>Valor</span>
+              <strong className="font-semibold text-[var(--label-primary)]">
+                {formatEur(displayValue, hideAmounts)}
+              </strong>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className="inline-block w-3.5 border-t-[2px] border-dashed"
+                style={{ borderColor: investedStroke }}
+              />
+              <span>Aportado</span>
+              <strong className="font-semibold text-[var(--label-primary)]">
+                {formatEur(displayInvested, hideAmounts)}
+              </strong>
+            </span>
+          </div>
         </div>
 
         {/* Full-bleed clean chart without noisy axes or box grid */}
         <div
-          className="mt-4 -mx-4 sm:mx-0 h-[190px] sm:h-[220px] select-none"
+          className="mt-3 -mx-4 sm:mx-0 h-[190px] sm:h-[220px] select-none"
           onMouseLeave={() => setScrubPoint(null)}
           onTouchEnd={() => setScrubPoint(null)}
         >
           {chartData.length < 2 ? (
             <div className="h-full mx-4 sm:mx-0 rounded-2xl bg-[var(--bg-surface)] flex items-center justify-center text-[13px] text-[var(--label-tertiary)]">
-              Sin suficiente histórico para el gráfico
+              Sin suficiente histórico para la selección actual
             </div>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
@@ -169,9 +237,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 <Area
                   type="monotone"
                   dataKey="invertido"
-                  stroke={resolvedDark ? "rgba(255,255,255,0.22)" : "rgba(0,0,0,0.18)"}
-                  strokeWidth={1.25}
-                  strokeDasharray="3 4"
+                  stroke={investedStroke}
+                  strokeWidth={1.5}
+                  strokeDasharray="4 4"
                   fill="none"
                   isAnimationActive={false}
                 />
@@ -179,7 +247,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   type="monotone"
                   dataKey="valor"
                   stroke={strokeColor}
-                  strokeWidth={2}
+                  strokeWidth={2.2}
                   fill="url(#trHeroGrad)"
                   isAnimationActive={false}
                 />
@@ -189,7 +257,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
 
         {/* Clean Minimal Timeframe Strip */}
-        <div className="mt-3 flex items-center justify-between sm:justify-start sm:gap-2 ios-hairline-b pb-3">
+        <div className="mt-3 flex items-center justify-between sm:justify-start sm:gap-2 pb-3 ios-hairline-b">
           {["1M", "3M", "YTD", "1A", "ALL"].map((rk) => {
             const active = range === rk;
             return (
@@ -207,6 +275,40 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             );
           })}
         </div>
+
+        {/* Multi-Select Accumulative Asset Filter Chips */}
+        {summary.holdings.length > 1 && (
+          <div className="mt-3 flex items-center gap-1.5 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
+            <button
+              onClick={() => setSelectedAssetIds([])}
+              className={`px-3 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition cursor-pointer ${
+                selectedAssetIds.length === 0
+                  ? "bg-[var(--btn-solid-bg)] text-[var(--btn-solid-fg)] font-semibold"
+                  : "bg-[var(--bg-chip)] text-[var(--label-secondary)]"
+              }`}
+            >
+              Toda la cartera
+            </button>
+
+            {summary.holdings.map((h) => {
+              const selected = selectedAssetIds.includes(h.asset_id);
+              return (
+                <button
+                  key={h.asset_id}
+                  onClick={() => toggleAsset(h.asset_id)}
+                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition cursor-pointer ${
+                    selected
+                      ? "bg-[var(--btn-solid-bg)] text-[var(--btn-solid-fg)] font-semibold"
+                      : "bg-[var(--bg-chip)] text-[var(--label-secondary)] hover:text-[var(--label-primary)]"
+                  }`}
+                >
+                  {selected && <Check className="h-3 w-3 stroke-[2.5]" />}
+                  <span>{shortChipLabel(h.asset_name)}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* === COMPACT KEY METRICS (4 tight Apple Wallet stat cells) === */}
@@ -214,7 +316,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <div className="ios-group px-4 py-3">
           <div className="text-[11px] font-medium text-[var(--label-tertiary)]">Aportado</div>
           <div className="text-[16px] font-semibold tabular-nums text-[var(--label-primary)] mt-0.5">
-            {formatEur(summary.total_invested_eur, hideAmounts)}
+            {formatEur(currentInv, hideAmounts)}
           </div>
         </div>
 
@@ -284,7 +386,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
 
           <div className="ios-group p-4 space-y-4">
-            {/* Segmented horizontal bar */}
             <div className="h-2.5 w-full rounded-full overflow-hidden flex gap-[2px] bg-[var(--bg-chip)]">
               {allocItems.map((it, idx) => (
                 <div
@@ -298,7 +399,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               ))}
             </div>
 
-            {/* Scannable breakdown rows */}
             <div className="ios-divider -mx-4">
               {allocItems.map((it, idx) => {
                 const pnl = toNum(it.unrealized_pnl_eur);

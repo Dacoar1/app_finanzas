@@ -90,10 +90,16 @@ async def dashboard_summary(
 @router.get("/history", response_model=list[HistoryPointOut])
 def dashboard_history(
     range: str = Query(default="ALL"),
+    asset_ids: str | None = Query(default=None),
     db: Session = Depends(get_db),
     _user: User = Depends(get_current_user),
 ) -> list[HistoryPointOut]:
-    points = build_portfolio_history(db, range_key=range)
+    parsed_ids: set[int] | None = None
+    if asset_ids:
+        parsed_ids = {int(tok.strip()) for tok in asset_ids.split(",") if tok.strip().isdigit()}
+        if not parsed_ids:
+            parsed_ids = None
+    points = build_portfolio_history(db, range_key=range, asset_ids=parsed_ids)
     return [HistoryPointOut(**p) for p in points]
 
 

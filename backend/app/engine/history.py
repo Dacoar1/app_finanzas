@@ -44,8 +44,16 @@ def _range_start_date(range_key: str, first_tx_date: date, today: date) -> date:
     return first_tx_date
 
 
-def build_portfolio_history(db: Session, range_key: str = "ALL") -> list[dict]:
-    """Reconstructs daily portfolio value vs invested capital using price_history + snapshots + tx fallback."""
+def build_portfolio_history(
+    db: Session,
+    range_key: str = "ALL",
+    asset_ids: set[int] | None = None,
+) -> list[dict]:
+    """Reconstructs daily portfolio value vs invested capital using price_history + snapshots + tx fallback.
+
+    When asset_ids is provided, accumulates only the selected assets while still running full FIFO
+    so Spanish fund transfers carry over their exact original cost basis.
+    """
     txs = list(
         db.scalars(
             select(Transaction)
@@ -56,17 +64,25 @@ def build_portfolio_history(db: Session, range_key: str = "ALL") -> list[dict]:
     if not txs:
         return []
 
+    filtered_txs = [t for t in txs if asset_ids is None or t.asset_id in asset_ids]
+    if not filtered_txs:
+        return []
+
     today = date.today()
-    first_tx_date = min(tx.trade_date.date() for tx in txs)
+    first_tx_date = min(tx.trade_date.date() for tx in filtered_txs)
     start_d = _range_start_date(range_key, first_tx_date, today)
 
-    # Load all snapshots & price history in memory (tiny for personal portfolios)
-    snapshots = {
-        s.snapshot_date: s
-        for s in db.scalars(
-            select(DailySnapshot).where(DailySnapshot.snapshot_date >= start_d)
-        ).all()
-    }
+    # Load daily snapshots only for full-portfolio queries
+    snapshots = (
+        {
+            s.snapshot_date: s
+            for s in db.scalars(
+                select(DailySnapshot).where(DailySnapshot.snapshot_date >= start_d)
+            ).all()
+        }
+        if asset_ids is None
+        else {}
+    )
 
     price_by_asset: dict[int, dict[date, Decimal]] = defaultdict(dict)
     for ph in db.scalars(select(PriceHistory).order_by(PriceHistory.price_date.asc())).all():
@@ -143,6 +159,8 @@ def build_portfolio_history(db: Session, range_key: str = "ALL") -> list[dict]:
         val_total = ZERO
         inv_total = ZERO
         for aid, lots in fifo.open_lots_by_asset.items():
+            if asset_ids is not None and aid not in asset_ids:
+                continue
             qty = sum((lot.quantity for lot in lots), ZERO)
             cost = sum((lot.cost_eur for lot in lots), ZERO)
             inv_total += cost

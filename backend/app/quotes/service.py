@@ -4,10 +4,10 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import Asset, PriceHistory
+from app.models import Asset, PriceHistory, Transaction
 from app.quotes.providers import (
     fetch_crypto_price_eur,
     fetch_daily_history_eur,
@@ -129,6 +129,21 @@ async def refresh_asset_quote(db: Session, asset: Asset, force: bool = False) ->
         db.add(PriceHistory(asset_id=asset.id, price_date=today, close_eur=price_eur, source=asset.quote_provider))
 
     db.commit()
+
+    # When force-refreshing, also backfill daily historical closes so the chart curve is rich
+    if force:
+        earliest_dt = db.scalar(
+            select(func.min(Transaction.trade_date)).where(
+                Transaction.asset_id == asset.id,
+                Transaction.is_deleted.is_(False),
+            )
+        )
+        if earliest_dt is not None:
+            try:
+                await sync_asset_history(db, asset, start_date=earliest_dt.date(), end_date=today)
+            except Exception:
+                pass
+
     return True
 
 
