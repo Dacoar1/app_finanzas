@@ -1,24 +1,13 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, Bell, ChevronRight } from "lucide-react";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { AlertTriangle, Bell, ChevronRight } from "lucide-react";
+import { Area, AreaChart, ResponsiveContainer, Tooltip } from "recharts";
 import { apiFetch } from "../api/client";
 import { LotsModal } from "../components/LotsModal";
 import { usePrivacy } from "../context/PrivacyContext";
 import { useTheme } from "../context/ThemeContext";
 import type { DashboardSummary, HistoryPoint, Template } from "../types";
 import {
-  ASSET_CLASS_LABELS,
+  formatDate,
   formatEur,
   formatPct,
   formatQty,
@@ -32,7 +21,17 @@ interface DashboardPageProps {
   onUseTemplate: (tpl: Template) => void;
 }
 
-const PIE_COLORS = ["#10b981", "#0ea5e9", "#f59e0b", "#8b5cf6", "#f43f5e"];
+const ALLOC_COLORS = ["#30D158", "#0A84FF", "#FF9F0A", "#BF5AF2", "#FF453A"];
+
+function assetBadgeLabel(name: string, assetClass: string): string {
+  if (assetClass === "crypto") {
+    const m = name.match(/\(([A-Z0-9]{2,5})\)/);
+    if (m) return m[1];
+  }
+  const words = name.replace(/[^a-zA-Z0-9 ]/g, " ").trim().split(/\s+/);
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  return name.slice(0, 3).toUpperCase();
+}
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({
   summary,
@@ -43,369 +42,355 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const { resolvedDark } = useTheme();
   const [range, setRange] = useState<string>("ALL");
   const [history, setHistory] = useState<HistoryPoint[]>([]);
+  const [scrubPoint, setScrubPoint] = useState<{ date: string; valor: number; invertido: number } | null>(null);
+  const [allocTab, setAllocTab] = useState<"platform" | "class">("platform");
   const [lotsAssetId, setLotsAssetId] = useState<number | null>(null);
 
   useEffect(() => {
     apiFetch<HistoryPoint[]>(`/api/dashboard/history?range=${range}`)
-      .then(setHistory)
+      .then((pts) => {
+        setHistory(pts);
+        setScrubPoint(null);
+      })
       .catch(() => setHistory([]));
   }, [range, summary?.total_value_eur]);
 
   if (!summary) {
     return (
-      <div className="text-sm text-[var(--text-muted)] py-16 text-center">
-        Cargando resumen de cartera...
+      <div className="py-20 text-center text-[13px] text-[var(--label-secondary)]">
+        Cargando cartera...
       </div>
     );
   }
 
-  const unrealizedNum = toNum(summary.unrealized_pnl_eur);
-  const realizedNum = toNum(summary.realized_pnl_eur);
-  const xirrNum = summary.xirr_pct !== null ? toNum(summary.xirr_pct) : null;
-
   const chartData = history.map((p) => ({
-    date: p.date.slice(5),
+    date: p.date,
     valor: Number(toNum(p.portfolio_value_eur).toFixed(2)),
     invertido: Number(toNum(p.invested_capital_eur).toFixed(2)),
   }));
 
-  const tooltipStyle = {
-    backgroundColor: resolvedDark ? "rgba(15, 23, 42, 0.92)" : "rgba(255, 255, 255, 0.95)",
-    borderColor: resolvedDark ? "rgba(255, 255, 255, 0.14)" : "rgba(15, 23, 42, 0.1)",
-    borderRadius: "16px",
-    color: resolvedDark ? "#f8fafc" : "#0f172a",
-    boxShadow: "0 12px 28px rgba(0,0,0,0.18)",
-    fontSize: "12px",
-  };
+  const displayValue = scrubPoint ? scrubPoint.valor : toNum(summary.total_value_eur);
+  const displayInvested = scrubPoint ? scrubPoint.invertido : toNum(summary.total_invested_eur);
+  const displayPnl = scrubPoint ? scrubPoint.valor - scrubPoint.invertido : toNum(summary.unrealized_pnl_eur);
+  const displayPnlPct = scrubPoint
+    ? displayInvested > 0
+      ? (displayPnl / displayInvested) * 100
+      : null
+    : summary.unrealized_pnl_pct !== null
+    ? toNum(summary.unrealized_pnl_pct)
+    : null;
+
+  const isPositive = displayPnl >= 0;
+  const strokeColor = isPositive
+    ? resolvedDark
+      ? "#30D158"
+      : "#248A3D"
+    : resolvedDark
+    ? "#FF453A"
+    : "#D70015";
+
+  const realizedNum = toNum(summary.realized_pnl_eur);
+  const xirrNum = summary.xirr_pct !== null ? toNum(summary.xirr_pct) : null;
+  const allocItems = allocTab === "platform" ? summary.by_platform : summary.by_asset_class;
 
   return (
     <div className="space-y-6">
-      {/* Monthly Recurring Reminders Banner (Liquid Glass floating banner) */}
+      {/* Subtle inline reminder pill when monthly template is due */}
       {dueReminders.length > 0 && (
-        <div className="lg-glass rounded-[24px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <div className="h-9 w-9 rounded-full bg-emerald-500/15 flex items-center justify-center shrink-0">
-              <Bell className="h-4 w-4 text-[var(--accent-primary)]" />
-            </div>
-            <div>
-              <div className="text-sm font-semibold text-[var(--text-primary)]">
-                Aportación mensual pendiente
-              </div>
-              <div className="text-xs text-[var(--text-secondary)] mt-0.5">
-                {dueReminders.map((r) => r.name).join(" · ")}
-              </div>
+        <div className="ios-group px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Bell className="h-4 w-4 text-[var(--amber)] shrink-0" />
+            <div className="text-[13px] truncate">
+              <span className="font-medium text-[var(--label-primary)]">Pendiente este mes: </span>
+              <span className="text-[var(--label-secondary)]">{dueReminders[0].name}</span>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {dueReminders.map((r) => (
-              <button
-                key={r.id}
-                onClick={() => onUseTemplate(r)}
-                className="px-4 py-2 rounded-full lg-primary-btn font-semibold text-xs cursor-pointer"
-              >
-                Registrar {r.name}
-              </button>
-            ))}
-          </div>
+          <button
+            onClick={() => onUseTemplate(dueReminders[0])}
+            className="px-3 py-1.5 ios-btn-primary text-[12px] shrink-0 cursor-pointer"
+          >
+            Registrar
+          </button>
         </div>
       )}
 
-      {/* Apple Stocks-style Hero Portfolio Valuation + Evolution Chart */}
-      <section className="content-card p-5 sm:p-7 space-y-6">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div>
-            <div className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
-              Patrimonio total invertido
-            </div>
-            <div className="mt-1.5 flex flex-wrap items-baseline gap-3">
-              <div className="text-4xl sm:text-5xl font-bold tracking-tight tabular-nums text-[var(--text-primary)]">
-                {formatEur(summary.total_value_eur, hideAmounts)}
-              </div>
-              <span
-                className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold tabular-nums ${
-                  unrealizedNum >= 0
-                    ? "bg-emerald-500/12 text-[var(--accent-positive)]"
-                    : "bg-rose-500/12 text-[var(--accent-negative)]"
-                }`}
-              >
-                {unrealizedNum >= 0 ? (
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                ) : (
-                  <ArrowDownRight className="h-3.5 w-3.5" />
-                )}
-                {formatEur(summary.unrealized_pnl_eur, hideAmounts)} ({formatPct(summary.unrealized_pnl_pct)})
-              </span>
-            </div>
+      {/* === HERO BALANCE + EDGE-TO-EDGE SCRUBBING CHART (Trade Republic / Apple Stocks) === */}
+      <section className="pt-1">
+        <div className="px-0.5">
+          <div className="text-[38px] sm:text-[44px] font-bold tracking-[-0.03em] leading-[1.08] tabular-nums text-[var(--label-primary)]">
+            {formatEur(displayValue, hideAmounts)}
           </div>
-
-          {/* Liquid Glass Segmented Timeframe Selector */}
-          <div className="lg-segmented rounded-full p-1 inline-flex gap-0.5 self-start">
-            {["1M", "3M", "YTD", "1A", "ALL"].map((rk) => (
-              <button
-                key={rk}
-                onClick={() => setRange(rk)}
-                className={`px-3 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
-                  range === rk
-                    ? "lg-active-lens text-[var(--text-primary)] font-semibold"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {rk === "ALL" ? "Todo" : rk}
-              </button>
-            ))}
+          <div className="mt-1.5 flex items-center gap-2 text-[14px] font-medium tabular-nums">
+            <span className={isPositive ? "text-[var(--pos)]" : "text-[var(--neg)]"}>
+              {isPositive ? "+" : ""}
+              {formatEur(displayPnl, hideAmounts)}
+              {displayPnlPct !== null ? ` (${formatPct(displayPnlPct)})` : ""}
+            </span>
+            <span className="text-[var(--label-tertiary)] text-[12px] font-normal">
+              {scrubPoint ? formatDate(scrubPoint.date) : range === "ALL" ? "Histórico" : range}
+            </span>
           </div>
         </div>
 
-        {/* Clean Secondary KPI Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-          <div className="rounded-2xl bg-[var(--surface-subtle)] p-3.5">
-            <div className="text-[11px] font-medium text-[var(--text-muted)]">Capital aportado</div>
-            <div className="text-base sm:text-lg font-semibold tabular-nums text-[var(--text-primary)] mt-0.5">
-              {formatEur(summary.total_invested_eur, hideAmounts)}
+        {/* Full-bleed clean chart without noisy axes or box grid */}
+        <div
+          className="mt-4 -mx-4 sm:mx-0 h-[190px] sm:h-[220px] select-none"
+          onMouseLeave={() => setScrubPoint(null)}
+          onTouchEnd={() => setScrubPoint(null)}
+        >
+          {chartData.length < 2 ? (
+            <div className="h-full mx-4 sm:mx-0 rounded-2xl bg-[var(--bg-surface)] flex items-center justify-center text-[13px] text-[var(--label-tertiary)]">
+              Sin suficiente histórico para el gráfico
             </div>
-            <div className="text-[11px] text-[var(--text-muted)] mt-0.5">Dinero de bolsillo</div>
-          </div>
-
-          <div className="rounded-2xl bg-[var(--surface-subtle)] p-3.5">
-            <div className="text-[11px] font-medium text-[var(--text-muted)]">TIR / XIRR anual</div>
-            <div
-              className={`text-base sm:text-lg font-semibold tabular-nums mt-0.5 ${
-                xirrNum === null
-                  ? "text-[var(--text-primary)]"
-                  : xirrNum >= 0
-                  ? "text-[var(--accent-info)]"
-                  : "text-[var(--accent-negative)]"
-              }`}
-            >
-              {summary.xirr_pct !== null ? formatPct(summary.xirr_pct) : "—"}
-            </div>
-            <div className="text-[11px] text-[var(--text-muted)] mt-0.5">Ponderada por flujo</div>
-          </div>
-
-          <div className="rounded-2xl bg-[var(--surface-subtle)] p-3.5">
-            <div className="text-[11px] font-medium text-[var(--text-muted)]">Realizado (FIFO)</div>
-            <div
-              className={`text-base sm:text-lg font-semibold tabular-nums mt-0.5 ${
-                realizedNum >= 0 ? "text-[var(--accent-positive)]" : "text-[var(--accent-negative)]"
-              }`}
-            >
-              {formatEur(summary.realized_pnl_eur, hideAmounts)}
-            </div>
-            <div className="text-[11px] text-[var(--text-muted)] mt-0.5">Ventas cerradas</div>
-          </div>
-
-          <div className="rounded-2xl bg-[var(--surface-subtle)] p-3.5">
-            <div className="text-[11px] font-medium text-[var(--text-muted)]">Dividendos netos</div>
-            <div className="text-base sm:text-lg font-semibold tabular-nums text-[var(--text-primary)] mt-0.5">
-              {formatEur(summary.dividends_net_eur, hideAmounts)}
-            </div>
-            <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-              Ref. promo: {formatEur(summary.total_fiscal_ref_rewards_eur, hideAmounts)}
-            </div>
-          </div>
-        </div>
-
-        {/* Portfolio Value vs Invested Capital Chart */}
-        {chartData.length < 2 ? (
-          <div className="h-52 flex items-center justify-center text-xs text-[var(--text-muted)] rounded-2xl bg-[var(--surface-subtle)]">
-            Añade al menos dos fechas de transacciones para visualizar la evolución histórica.
-          </div>
-        ) : (
-          <div className="h-64 w-full pt-2">
+          ) : (
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartData} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
+              <AreaChart
+                data={chartData}
+                margin={{ top: 8, right: 0, left: 0, bottom: 4 }}
+                onMouseMove={(state) => {
+                  const p = state?.activePayload?.[0]?.payload;
+                  if (p) setScrubPoint(p);
+                }}
+              >
                 <defs>
-                  <linearGradient id="valGradLg" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={resolvedDark ? 0.32 : 0.24} />
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                  <linearGradient id="trHeroGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={strokeColor} stopOpacity={resolvedDark ? 0.22 : 0.16} />
+                    <stop offset="100%" stopColor={strokeColor} stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
-                <XAxis
-                  dataKey="date"
-                  stroke="var(--chart-axis)"
-                  tick={{ fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  stroke="var(--chart-axis)"
-                  tick={{ fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
-                  tickFormatter={(v) => (hideAmounts ? "••" : `${v}€`)}
-                  width={62}
-                />
                 <Tooltip
-                  contentStyle={tooltipStyle}
-                  formatter={(value, name) => [
-                    formatEur(Array.isArray(value) ? value[0] : value, hideAmounts),
-                    name === "valor" ? "Valor cartera" : "Capital aportado",
-                  ]}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="valor"
-                  stroke="#10b981"
-                  strokeWidth={2.4}
-                  fill="url(#valGradLg)"
+                  cursor={{
+                    stroke: resolvedDark ? "rgba(255,255,255,0.25)" : "rgba(0,0,0,0.2)",
+                    strokeWidth: 1,
+                    strokeDasharray: "3 3",
+                  }}
+                  content={() => null}
                 />
                 <Area
                   type="monotone"
                   dataKey="invertido"
-                  stroke="#0ea5e9"
-                  strokeWidth={1.8}
-                  strokeDasharray="4 4"
+                  stroke={resolvedDark ? "rgba(255,255,255,0.22)" : "rgba(0,0,0,0.18)"}
+                  strokeWidth={1.25}
+                  strokeDasharray="3 4"
                   fill="none"
+                  isAnimationActive={false}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="valor"
+                  stroke={strokeColor}
+                  strokeWidth={2}
+                  fill="url(#trHeroGrad)"
+                  isAnimationActive={false}
                 />
               </AreaChart>
             </ResponsiveContainer>
-          </div>
-        )}
+          )}
+        </div>
+
+        {/* Clean Minimal Timeframe Strip */}
+        <div className="mt-3 flex items-center justify-between sm:justify-start sm:gap-2 ios-hairline-b pb-3">
+          {["1M", "3M", "YTD", "1A", "ALL"].map((rk) => {
+            const active = range === rk;
+            return (
+              <button
+                key={rk}
+                onClick={() => setRange(rk)}
+                className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition cursor-pointer ${
+                  active
+                    ? "bg-[var(--btn-solid-bg)] text-[var(--btn-solid-fg)]"
+                    : "text-[var(--label-secondary)] hover:text-[var(--label-primary)]"
+                }`}
+              >
+                {rk === "ALL" ? "Todo" : rk}
+              </button>
+            );
+          })}
+        </div>
       </section>
 
-      {/* Breakdown by Platform & Asset Class */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {[
-          { title: "Por plataforma", items: summary.by_platform },
-          { title: "Por clase de activo", items: summary.by_asset_class },
-        ].map((section) => (
-          <div key={section.title} className="content-card p-5">
-            <h2 className="text-sm font-semibold text-[var(--text-primary)] mb-4">
-              {section.title}
-            </h2>
-            {section.items.length === 0 ? (
-              <p className="text-xs text-[var(--text-muted)] py-8 text-center">Sin posiciones activas.</p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-                <div className="h-44">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={section.items.map((it) => ({
-                          name: it.label,
-                          value: Number(toNum(it.value_eur).toFixed(2)),
-                        }))}
-                        dataKey="value"
-                        nameKey="name"
-                        innerRadius={48}
-                        outerRadius={74}
-                        paddingAngle={3}
-                        stroke="none"
-                      >
-                        {section.items.map((_, idx) => (
-                          <Cell key={idx} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip
-                        contentStyle={tooltipStyle}
-                        formatter={(v) => formatEur(Array.isArray(v) ? v[0] : v, hideAmounts)}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-                <div className="space-y-3">
-                  {section.items.map((it, idx) => {
-                    const pnl = toNum(it.unrealized_pnl_eur);
-                    return (
-                      <div key={it.key} className="flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span
-                            className="h-2.5 w-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: PIE_COLORS[idx % PIE_COLORS.length] }}
-                          />
-                          <span className="font-medium text-[var(--text-primary)] truncate">
-                            {it.label}
-                          </span>
-                        </div>
-                        <div className="text-right shrink-0 ml-2 tabular-nums">
-                          <div className="font-semibold text-[var(--text-primary)]">
-                            {formatEur(it.value_eur, hideAmounts)}
-                          </div>
-                          <div
-                            className={`text-[11px] ${
-                              pnl >= 0 ? "text-[var(--accent-positive)]" : "text-[var(--accent-negative)]"
-                            }`}
-                          >
-                            {toNum(it.weight_pct).toFixed(1)}% · {formatPct(it.unrealized_pnl_pct)}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+      {/* === COMPACT KEY METRICS (4 tight Apple Wallet stat cells) === */}
+      <section className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div className="ios-group px-4 py-3">
+          <div className="text-[11px] font-medium text-[var(--label-tertiary)]">Aportado</div>
+          <div className="text-[16px] font-semibold tabular-nums text-[var(--label-primary)] mt-0.5">
+            {formatEur(summary.total_invested_eur, hideAmounts)}
           </div>
-        ))}
-      </div>
+        </div>
 
-      {/* Holdings Grouped List / Table */}
-      <section className="content-card overflow-hidden">
-        <div className="px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-            Posiciones en cartera ({summary.holdings.length})
+        <div className="ios-group px-4 py-3">
+          <div className="text-[11px] font-medium text-[var(--label-tertiary)]">TIR / XIRR</div>
+          <div
+            className={`text-[16px] font-semibold tabular-nums mt-0.5 ${
+              xirrNum === null
+                ? "text-[var(--label-primary)]"
+                : xirrNum >= 0
+                ? "text-[var(--pos)]"
+                : "text-[var(--neg)]"
+            }`}
+          >
+            {summary.xirr_pct !== null ? formatPct(summary.xirr_pct) : "—"}
+          </div>
+        </div>
+
+        <div className="ios-group px-4 py-3">
+          <div className="text-[11px] font-medium text-[var(--label-tertiary)]">Realizado FIFO</div>
+          <div
+            className={`text-[16px] font-semibold tabular-nums mt-0.5 ${
+              realizedNum >= 0 ? "text-[var(--label-primary)]" : "text-[var(--neg)]"
+            }`}
+          >
+            {formatEur(summary.realized_pnl_eur, hideAmounts)}
+          </div>
+        </div>
+
+        <div className="ios-group px-4 py-3">
+          <div className="text-[11px] font-medium text-[var(--label-tertiary)]">Dividendos</div>
+          <div className="text-[16px] font-semibold tabular-nums text-[var(--label-primary)] mt-0.5">
+            {formatEur(summary.dividends_net_eur, hideAmounts)}
+          </div>
+        </div>
+      </section>
+
+      {/* === FINARY / iOS STORAGE-STYLE ALLOCATION BAR === */}
+      {allocItems.length > 0 && (
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-[13px] font-semibold text-[var(--label-secondary)] uppercase tracking-wider">
+              Distribución
+            </h2>
+            <div className="inline-flex p-0.5 rounded-full bg-[var(--bg-chip)]">
+              <button
+                onClick={() => setAllocTab("platform")}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer ${
+                  allocTab === "platform"
+                    ? "bg-[var(--bg-surface)] text-[var(--label-primary)] shadow-xs"
+                    : "text-[var(--label-secondary)]"
+                }`}
+              >
+                Plataformas
+              </button>
+              <button
+                onClick={() => setAllocTab("class")}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer ${
+                  allocTab === "class"
+                    ? "bg-[var(--bg-surface)] text-[var(--label-primary)] shadow-xs"
+                    : "text-[var(--label-secondary)]"
+                }`}
+              >
+                Activos
+              </button>
+            </div>
+          </div>
+
+          <div className="ios-group p-4 space-y-4">
+            {/* Segmented horizontal bar */}
+            <div className="h-2.5 w-full rounded-full overflow-hidden flex gap-[2px] bg-[var(--bg-chip)]">
+              {allocItems.map((it, idx) => (
+                <div
+                  key={it.key}
+                  style={{
+                    width: `${Math.max(2, toNum(it.weight_pct))}%`,
+                    backgroundColor: ALLOC_COLORS[idx % ALLOC_COLORS.length],
+                  }}
+                  className="h-full first:rounded-l-full last:rounded-r-full"
+                />
+              ))}
+            </div>
+
+            {/* Scannable breakdown rows */}
+            <div className="ios-divider -mx-4">
+              {allocItems.map((it, idx) => {
+                const pnl = toNum(it.unrealized_pnl_eur);
+                return (
+                  <div key={it.key} className="px-4 py-2.5 flex items-center justify-between text-[13px]">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: ALLOC_COLORS[idx % ALLOC_COLORS.length] }}
+                      />
+                      <span className="font-medium text-[var(--label-primary)] truncate">{it.label}</span>
+                      <span className="text-[12px] text-[var(--label-tertiary)] tabular-nums">
+                        {toNum(it.weight_pct).toFixed(1)}%
+                      </span>
+                    </div>
+                    <div className="text-right tabular-nums shrink-0">
+                      <span className="font-semibold text-[var(--label-primary)]">
+                        {formatEur(it.value_eur, hideAmounts)}
+                      </span>
+                      <span
+                        className={`ml-2 text-[12px] font-medium ${
+                          pnl >= 0 ? "text-[var(--pos)]" : "text-[var(--neg)]"
+                        }`}
+                      >
+                        {formatPct(it.unrealized_pnl_pct)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* === NATIVE iOS INSET GROUPED HOLDINGS LIST === */}
+      <section className="space-y-2.5">
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-[13px] font-semibold text-[var(--label-secondary)] uppercase tracking-wider">
+            Posiciones ({summary.holdings.length})
           </h2>
-          <span className="text-xs text-[var(--text-muted)]">Toca un activo para ver lotes FIFO</span>
+          <span className="text-[11px] text-[var(--label-tertiary)]">Toca para lotes FIFO</span>
         </div>
 
         {summary.holdings.length === 0 ? (
-          <div className="p-10 text-center text-xs text-[var(--text-muted)]">
-            Todavía no hay posiciones abiertas. Registra una operación manual o envía un correo.
+          <div className="ios-group p-8 text-center text-[13px] text-[var(--label-secondary)]">
+            Aún no hay posiciones en cartera. Pulsa <strong>+</strong> para registrar una operación.
           </div>
         ) : (
-          <div className="divide-y divide-[var(--border-hairline)]">
+          <div className="ios-group ios-divider">
             {summary.holdings.map((h) => {
               const pnl = toNum(h.unrealized_pnl_eur);
+              const badge = assetBadgeLabel(h.asset_name, h.asset_class);
               return (
                 <button
                   key={h.asset_id}
                   onClick={() => setLotsAssetId(h.asset_id)}
-                  className="w-full text-left px-5 py-4 hover:bg-[var(--surface-hover)] transition flex items-center justify-between gap-4 cursor-pointer"
+                  className="w-full text-left px-4 py-3.5 hover:bg-[var(--bg-grouped-row-hover)] active:bg-[var(--bg-grouped-row-hover)] transition flex items-center justify-between gap-3 cursor-pointer"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-sm text-[var(--text-primary)] truncate">
-                        {h.asset_name}
-                      </span>
-                      {h.is_stale && (
-                        <span title="Cotización desactualizada o sin proveedor">
-                          <AlertTriangle className="h-3.5 w-3.5 text-[var(--accent-warn)] shrink-0" />
-                        </span>
-                      )}
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="h-10 w-10 rounded-full bg-[var(--bg-chip)] flex items-center justify-center text-[11px] font-bold tracking-tight text-[var(--label-primary)] shrink-0">
+                      {badge}
                     </div>
-                    <div className="text-xs text-[var(--text-muted)] mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <span>{h.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(", ")}</span>
-                      <span>·</span>
-                      <span>{ASSET_CLASS_LABELS[h.asset_class] ?? h.asset_class}</span>
-                      <span>·</span>
-                      <span className="font-mono tabular-nums">{formatQty(h.quantity)} uds</span>
-                      {h.current_price_eur && (
-                        <>
-                          <span>·</span>
-                          <span className="tabular-nums">@ {formatEur(h.current_price_eur, false)}</span>
-                        </>
-                      )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[14px] font-semibold text-[var(--label-primary)] truncate">
+                          {h.asset_name}
+                        </span>
+                        {h.is_stale && (
+                          <AlertTriangle className="h-3.5 w-3.5 text-[var(--amber)] shrink-0" />
+                        )}
+                      </div>
+                      <div className="text-[12px] text-[var(--label-secondary)] truncate mt-0.5 tabular-nums">
+                        {formatQty(h.quantity)} uds · {h.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(", ")}
+                      </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     <div className="text-right tabular-nums">
-                      <div className="font-semibold text-sm text-[var(--text-primary)]">
+                      <div className="text-[14px] font-semibold text-[var(--label-primary)]">
                         {formatEur(h.current_value_eur, hideAmounts)}
                       </div>
                       <div
-                        className={`text-xs font-medium ${
-                          pnl >= 0 ? "text-[var(--accent-positive)]" : "text-[var(--accent-negative)]"
+                        className={`text-[12px] font-medium ${
+                          pnl >= 0 ? "text-[var(--pos)]" : "text-[var(--neg)]"
                         }`}
                       >
-                        {formatEur(h.unrealized_pnl_eur, hideAmounts)} ({formatPct(h.unrealized_pnl_pct)})
-                      </div>
-                      <div className="text-[11px] text-[var(--text-muted)]">
-                        Inv. {formatEur(h.cost_basis_eur, hideAmounts)} · {toNum(h.weight_pct).toFixed(1)}%
+                        {formatPct(h.unrealized_pnl_pct)}
                       </div>
                     </div>
-                    <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
+                    <ChevronRight className="h-4 w-4 text-[var(--label-tertiary)]" />
                   </div>
                 </button>
               );

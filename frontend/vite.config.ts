@@ -11,11 +11,11 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["icon.svg"],
       manifest: {
-        name: "Mis Inversiones — Cartera Unificada",
+        name: "Mis Inversiones",
         short_name: "Finanzas",
-        description: "Seguimiento unificado de inversiones (MyInvestor, Trade Republic y Crypto.com)",
-        theme_color: "#090d16",
-        background_color: "#090d16",
+        description: "Cartera unificada · MyInvestor, Trade Republic y Crypto.com",
+        theme_color: "#000000",
+        background_color: "#000000",
         display: "standalone",
         orientation: "portrait-primary",
         start_url: "/",
@@ -30,6 +30,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        cleanupOutdatedCaches: true,
+        skipWaiting: true,
+        clientsClaim: true,
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [

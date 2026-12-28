@@ -74,14 +74,24 @@ def create_app(start_scheduler: bool | None = None) -> FastAPI:
         if assets_dir.is_dir():
             app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
 
-        @app.get("/{full_path:path}", include_in_schema=False)
+        no_cache_files = {"index.html", "sw.js", "registerSW.js", "manifest.webmanifest"}
+
+        @app.api_route("/{full_path:path}", methods=["GET", "HEAD"], include_in_schema=False)
         def serve_spa(full_path: str):
             if full_path.startswith("api/"):
                 raise HTTPException(status_code=404, detail="Endpoint no encontrado")
             candidate = (static_dir / full_path).resolve()
             if full_path and candidate.is_file() and str(candidate).startswith(str(static_dir.resolve())):
-                return FileResponse(str(candidate))
-            return FileResponse(str(static_dir / "index.html"))
+                headers = (
+                    {"Cache-Control": "no-cache, no-store, must-revalidate"}
+                    if candidate.name in no_cache_files
+                    else {"Cache-Control": "public, max-age=31536000, immutable"}
+                )
+                return FileResponse(str(candidate), headers=headers)
+            return FileResponse(
+                str(static_dir / "index.html"),
+                headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+            )
 
     return app
 

@@ -176,36 +176,47 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="w-full max-w-xl rounded-[28px] lg-sheet overflow-hidden my-auto">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-hairline)]">
-          <h2 className="text-base font-semibold text-[var(--text-primary)]">
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full sm:max-w-lg ios-sheet rounded-t-[28px] sm:rounded-[24px] overflow-hidden max-h-[92vh] flex flex-col"
+      >
+        {/* iOS grab handle */}
+        <div className="sm:hidden flex justify-center pt-2.5 pb-1">
+          <div className="w-9 h-1 rounded-full bg-[var(--label-tertiary)]/50" />
+        </div>
+
+        <div className="flex items-center justify-between px-5 py-3.5 ios-hairline-b">
+          <h2 className="text-[16px] font-semibold text-[var(--label-primary)]">
             {editingTx ? "Editar operación" : "Nueva operación"}
           </h2>
           <button
             onClick={onClose}
-            className="p-1 rounded-full hover:bg-[var(--surface-hover)] text-[var(--text-muted)] cursor-pointer"
+            className="h-8 w-8 rounded-full bg-[var(--bg-chip)] flex items-center justify-center text-[var(--label-secondary)] cursor-pointer"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+        <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto safe-bottom">
           {!editingTx && templates.length > 0 && (
             <div>
-              <label className="block text-xs text-[var(--text-muted)] mb-1.5">
-                Rellenar con plantilla (1 clic)
-              </label>
+              <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--label-tertiary)] mb-2">
+                Plantillas
+              </div>
               <div className="flex flex-wrap gap-1.5">
                 {templates.map((tpl) => (
                   <button
                     key={tpl.id}
                     type="button"
                     onClick={() => applyTemplate(tpl)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-full text-[12px] font-medium transition cursor-pointer ${
                       selectedTemplateId === tpl.id
-                        ? "lg-primary-btn"
-                        : "lg-pill-btn"
+                        ? "ios-btn-primary"
+                        : "bg-[var(--bg-chip)] text-[var(--label-primary)]"
                     }`}
                   >
                     {tpl.name}
@@ -216,17 +227,17 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           )}
 
           {!editingTx && (
-            <div className="flex gap-1 lg-segmented p-1 rounded-full">
+            <div className="grid grid-cols-2 p-1 rounded-full bg-[var(--bg-chip)]">
               <button
                 type="button"
                 onClick={() => setMode("single")}
-                className={`flex-1 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
+                className={`py-1.5 rounded-full text-[12px] font-medium transition cursor-pointer ${
                   mode === "single"
-                    ? "lg-active-lens text-[var(--text-primary)] font-semibold"
-                    : "text-[var(--text-secondary)]"
+                    ? "bg-[var(--bg-surface)] text-[var(--label-primary)] shadow-sm font-semibold"
+                    : "text-[var(--label-secondary)]"
                 }`}
               >
-                Operación simple
+                Operación
               </button>
               <button
                 type="button"
@@ -234,30 +245,30 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   setMode("transfer");
                   setPlatform("myinvestor");
                 }}
-                className={`flex-1 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
+                className={`py-1.5 rounded-full text-[12px] font-medium transition cursor-pointer ${
                   mode === "transfer"
-                    ? "lg-active-lens text-[var(--text-primary)] font-semibold"
-                    : "text-[var(--text-secondary)]"
+                    ? "bg-[var(--bg-surface)] text-[var(--label-primary)] shadow-sm font-semibold"
+                    : "text-[var(--label-secondary)]"
                 }`}
               >
-                Traspaso entre fondos (FIFO)
+                Traspaso FIFO
               </button>
             </div>
           )}
 
           {assets.length === 0 ? (
-            <div className="p-3.5 rounded-2xl bg-amber-500/12 border border-amber-500/30 text-[var(--accent-warn)] text-xs">
-              Primero crea al menos un activo en la pestaña <strong>Activos</strong>.
+            <div className="p-3.5 rounded-2xl bg-[var(--amber-bg)] text-[var(--amber)] text-[13px]">
+              Primero añade un activo en la pestaña <strong>Activos</strong>.
             </div>
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-[var(--text-secondary)] mb-1">Plataforma</label>
+                  <label className="block text-[11px] text-[var(--label-secondary)] mb-1">Plataforma</label>
                   <select
                     value={platform}
                     onChange={(e) => setPlatform(e.target.value as PlatformType)}
-                    className="w-full content-input px-3.5 py-2.5 text-sm"
+                    className="w-full ios-input px-3 py-2.5 text-[14px]"
                   >
                     <option value="myinvestor">MyInvestor</option>
                     <option value="trade_republic">Trade Republic</option>
@@ -268,29 +279,29 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
                 {mode === "single" ? (
                   <div>
-                    <label className="block text-xs text-[var(--text-secondary)] mb-1">Tipo</label>
+                    <label className="block text-[11px] text-[var(--label-secondary)] mb-1">Tipo</label>
                     <select
                       value={txType}
                       onChange={(e) => setTxType(e.target.value as TxType)}
-                      className="w-full content-input px-3.5 py-2.5 text-sm"
+                      className="w-full ios-input px-3 py-2.5 text-[14px]"
                     >
-                      <option value="buy">Compra / Suscripción</option>
-                      <option value="sell">Venta / Reembolso</option>
+                      <option value="buy">Compra</option>
+                      <option value="sell">Venta</option>
                       <option value="initial_position">Posición inicial</option>
-                      <option value="reward">Recompensa promocional (0 €)</option>
+                      <option value="reward">Recompensa (0 €)</option>
                       <option value="dividend">Dividendo</option>
-                      <option value="split">Split / Contrasplit</option>
+                      <option value="split">Split</option>
                     </select>
                   </div>
                 ) : (
                   <div>
-                    <label className="block text-xs text-[var(--text-secondary)] mb-1">Fecha salida</label>
+                    <label className="block text-[11px] text-[var(--label-secondary)] mb-1">Fecha salida</label>
                     <input
                       type="date"
                       value={tradeDate}
                       onChange={(e) => setTradeDate(e.target.value)}
                       required
-                      className="w-full content-input px-3.5 py-2.5 text-sm"
+                      className="w-full ios-input px-3 py-2.5 text-[14px]"
                     />
                   </div>
                 )}
@@ -300,35 +311,35 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs text-[var(--text-secondary)] mb-1">Activo</label>
+                      <label className="block text-[11px] text-[var(--label-secondary)] mb-1">Activo</label>
                       <select
                         value={assetId}
                         onChange={(e) => setAssetId(Number(e.target.value))}
-                        className="w-full content-input px-3.5 py-2.5 text-sm"
+                        className="w-full ios-input px-3 py-2.5 text-[14px]"
                       >
                         {assets.map((a) => (
                           <option key={a.id} value={a.id}>
-                            {a.name} {a.isin ? `(${a.isin})` : ""}
+                            {a.name}
                           </option>
                         ))}
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs text-[var(--text-secondary)] mb-1">Fecha operación</label>
+                      <label className="block text-[11px] text-[var(--label-secondary)] mb-1">Fecha</label>
                       <input
                         type="date"
                         value={tradeDate}
                         onChange={(e) => setTradeDate(e.target.value)}
                         required
-                        className="w-full content-input px-3.5 py-2.5 text-sm"
+                        className="w-full ios-input px-3 py-2.5 text-[14px]"
                       />
                     </div>
                   </div>
 
                   {txType === "split" ? (
                     <div>
-                      <label className="block text-xs text-[var(--text-secondary)] mb-1">
-                        Factor Split (ej. 10 para 10:1, 0.1 para contrasplit 1:10)
+                      <label className="block text-[11px] text-[var(--label-secondary)] mb-1">
+                        Factor Split (ej. 10 para 10:1)
                       </label>
                       <input
                         type="number"
@@ -336,48 +347,48 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                         required
                         value={splitRatio}
                         onChange={(e) => setSplitRatio(e.target.value)}
-                        className="w-full content-input px-3.5 py-2.5 text-sm"
+                        className="w-full ios-input px-3 py-2.5 text-[14px]"
                       />
                     </div>
                   ) : txType === "dividend" ? (
-                    <div className="grid grid-cols-3 gap-3">
+                    <div className="grid grid-cols-3 gap-2.5">
                       <div>
-                        <label className="block text-xs text-[var(--text-secondary)] mb-1">Bruto</label>
+                        <label className="block text-[11px] text-[var(--label-secondary)] mb-1">Bruto</label>
                         <input
                           type="number"
                           step="any"
                           value={grossAmount}
                           onChange={(e) => setGrossAmount(e.target.value)}
-                          className="w-full content-input px-3.5 py-2.5 text-sm"
+                          className="w-full ios-input px-3 py-2.5 text-[14px]"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs text-[var(--text-secondary)] mb-1">Retención</label>
+                        <label className="block text-[11px] text-[var(--label-secondary)] mb-1">Retención</label>
                         <input
                           type="number"
                           step="any"
                           value={taxWithheld}
                           onChange={(e) => setTaxWithheld(e.target.value)}
-                          className="w-full content-input px-3.5 py-2.5 text-sm"
+                          className="w-full ios-input px-3 py-2.5 text-[14px]"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs text-[var(--text-secondary)] mb-1">Neto EUR</label>
+                        <label className="block text-[11px] text-[var(--label-secondary)] mb-1">Neto €</label>
                         <input
                           type="number"
                           step="any"
                           required
                           value={netAmountEur}
                           onChange={(e) => setNetAmountEur(e.target.value)}
-                          className="w-full content-input px-3.5 py-2.5 text-sm"
+                          className="w-full ios-input px-3 py-2.5 text-[14px]"
                         />
                       </div>
                     </div>
                   ) : (
                     <>
-                      <div className="grid grid-cols-3 gap-3">
+                      <div className="grid grid-cols-3 gap-2.5">
                         <div>
-                          <label className="block text-xs text-[var(--text-secondary)] mb-1">Cantidad</label>
+                          <label className="block text-[11px] text-[var(--label-secondary)] mb-1">Cantidad</label>
                           <input
                             type="number"
                             step="any"
@@ -395,11 +406,11 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                                 }
                               }
                             }}
-                            className="w-full content-input px-3.5 py-2.5 text-sm"
+                            className="w-full ios-input px-3 py-2.5 text-[14px] tabular-nums"
                           />
                         </div>
                         <div>
-                          <label className="block text-xs text-[var(--text-secondary)] mb-1">Precio unit.</label>
+                          <label className="block text-[11px] text-[var(--label-secondary)] mb-1">Precio</label>
                           <input
                             type="number"
                             step="any"
@@ -416,25 +427,25 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                                 }
                               }
                             }}
-                            className="w-full content-input px-3.5 py-2.5 text-sm"
+                            className="w-full ios-input px-3 py-2.5 text-[14px] tabular-nums"
                           />
                         </div>
                         <div>
-                          <label className="block text-xs text-[var(--text-secondary)] mb-1">Comisiones</label>
+                          <label className="block text-[11px] text-[var(--label-secondary)] mb-1">Comisión</label>
                           <input
                             type="number"
                             step="any"
                             value={fees}
                             onChange={(e) => setFees(e.target.value)}
-                            className="w-full content-input px-3.5 py-2.5 text-sm"
+                            className="w-full ios-input px-3 py-2.5 text-[14px] tabular-nums"
                           />
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-3">
+                      <div className="grid grid-cols-3 gap-2.5">
                         <div>
-                          <label className="block text-xs text-[var(--text-secondary)] mb-1">
-                            {txType === "reward" ? "Coste (€)" : "Neto EUR"}
+                          <label className="block text-[11px] text-[var(--label-secondary)] mb-1">
+                            {txType === "reward" ? "Coste €" : "Total EUR"}
                           </label>
                           <input
                             type="number"
@@ -442,33 +453,33 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                             disabled={txType === "reward"}
                             value={txType === "reward" ? "0" : netAmountEur}
                             onChange={(e) => setNetAmountEur(e.target.value)}
-                            className="w-full content-input px-3.5 py-2.5 text-sm disabled:opacity-50"
+                            className="w-full ios-input px-3 py-2.5 text-[14px] tabular-nums disabled:opacity-45"
                           />
                         </div>
                         <div>
-                          <label className="block text-xs text-[var(--text-secondary)] mb-1">Divisa</label>
+                          <label className="block text-[11px] text-[var(--label-secondary)] mb-1">Divisa</label>
                           <input
                             type="text"
                             value={currency}
                             onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-                            className="w-full content-input px-3.5 py-2.5 text-sm"
+                            className="w-full ios-input px-3 py-2.5 text-[14px]"
                           />
                         </div>
                         <div>
-                          <label className="block text-xs text-[var(--text-secondary)] mb-1">FX a EUR</label>
+                          <label className="block text-[11px] text-[var(--label-secondary)] mb-1">FX → EUR</label>
                           <input
                             type="number"
                             step="any"
                             value={fxRate}
                             onChange={(e) => setFxRate(e.target.value)}
-                            className="w-full content-input px-3.5 py-2.5 text-sm"
+                            className="w-full ios-input px-3 py-2.5 text-[14px] tabular-nums"
                           />
                         </div>
                       </div>
 
                       {txType === "reward" && (
                         <div>
-                          <label className="block text-xs text-[var(--text-secondary)] mb-1">
+                          <label className="block text-[11px] text-[var(--label-secondary)] mb-1">
                             Valor de mercado referencia fiscal EUR (opcional)
                           </label>
                           <input
@@ -477,7 +488,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                             value={marketRefEur}
                             onChange={(e) => setMarketRefEur(e.target.value)}
                             placeholder="Ej. 28.50"
-                            className="w-full content-input px-3.5 py-2.5 text-sm"
+                            className="w-full ios-input px-3 py-2.5 text-[14px]"
                           />
                         </div>
                       )}
@@ -488,11 +499,11 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 <div className="space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs text-[var(--text-secondary)] mb-1">Fondo origen</label>
+                      <label className="block text-[11px] text-[var(--label-secondary)] mb-1">Fondo origen</label>
                       <select
                         value={assetId}
                         onChange={(e) => setAssetId(Number(e.target.value))}
-                        className="w-full content-input px-3.5 py-2.5 text-sm"
+                        className="w-full ios-input px-3 py-2.5 text-[14px]"
                       >
                         {assets.map((a) => (
                           <option key={a.id} value={a.id}>
@@ -502,11 +513,11 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs text-[var(--text-secondary)] mb-1">Fondo destino</label>
+                      <label className="block text-[11px] text-[var(--label-secondary)] mb-1">Fondo destino</label>
                       <select
                         value={destAssetId}
                         onChange={(e) => setDestAssetId(Number(e.target.value))}
-                        className="w-full content-input px-3.5 py-2.5 text-sm"
+                        className="w-full ios-input px-3 py-2.5 text-[14px]"
                       >
                         {assets.map((a) => (
                           <option key={a.id} value={a.id}>
@@ -516,37 +527,37 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                       </select>
                     </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-3 gap-2.5">
                     <div>
-                      <label className="block text-xs text-[var(--text-secondary)] mb-1">Part. salidas</label>
+                      <label className="block text-[11px] text-[var(--label-secondary)] mb-1">Part. salidas</label>
                       <input
                         type="number"
                         step="any"
                         required
                         value={quantity}
                         onChange={(e) => setQuantity(e.target.value)}
-                        className="w-full content-input px-3.5 py-2.5 text-sm"
+                        className="w-full ios-input px-3 py-2.5 text-[14px]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-[var(--text-secondary)] mb-1">Part. recibidas</label>
+                      <label className="block text-[11px] text-[var(--label-secondary)] mb-1">Part. recibidas</label>
                       <input
                         type="number"
                         step="any"
                         required
                         value={inQuantity}
                         onChange={(e) => setInQuantity(e.target.value)}
-                        className="w-full content-input px-3.5 py-2.5 text-sm"
+                        className="w-full ios-input px-3 py-2.5 text-[14px]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-[var(--text-secondary)] mb-1">Fecha entrada</label>
+                      <label className="block text-[11px] text-[var(--label-secondary)] mb-1">Fecha entrada</label>
                       <input
                         type="date"
                         required
                         value={inDate}
                         onChange={(e) => setInDate(e.target.value)}
-                        className="w-full content-input px-3.5 py-2.5 text-sm"
+                        className="w-full ios-input px-3 py-2.5 text-[14px]"
                       />
                     </div>
                   </div>
@@ -554,44 +565,30 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               )}
 
               <div>
-                <label className="block text-xs text-[var(--text-secondary)] mb-1">Notas (opcional)</label>
+                <label className="block text-[11px] text-[var(--label-secondary)] mb-1">Nota (opcional)</label>
                 <input
                   type="text"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="w-full content-input px-3.5 py-2.5 text-sm"
+                  className="w-full ios-input px-3 py-2.5 text-[14px]"
                 />
               </div>
 
               {editingTx?.source === "email" && (
-                <p className="text-xs text-[var(--accent-info)] bg-sky-500/10 border border-sky-500/20 rounded-2xl p-3">
-                  Este movimiento proviene de correo. Al guardar se marcará como{" "}
-                  <strong>edición manual protegida</strong> y ninguna sincronización futura lo sobrescribirá.
+                <p className="text-[12px] text-[var(--label-secondary)] bg-[var(--bg-chip)] rounded-xl p-3">
+                  Operación procedente de correo: al editarla quedará protegida frente a futuras sincronizaciones.
                 </p>
               )}
 
-              {error && (
-                <div className="p-3 rounded-2xl bg-rose-500/12 border border-rose-500/30 text-[var(--accent-negative)] text-xs">
-                  {error}
-                </div>
-              )}
+              {error && <div className="text-[13px] text-[var(--neg)]">{error}</div>}
 
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-4 py-2 rounded-full lg-pill-btn text-xs font-medium cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-5 py-2 rounded-full lg-primary-btn font-semibold text-xs cursor-pointer disabled:opacity-50"
-                >
-                  {saving ? "Guardando..." : "Guardar"}
-                </button>
-              </div>
+              <button
+                type="submit"
+                disabled={saving}
+                className="w-full py-3.5 ios-btn-primary text-[15px] cursor-pointer disabled:opacity-40"
+              >
+                {saving ? "Guardando..." : "Guardar"}
+              </button>
             </>
           )}
         </form>

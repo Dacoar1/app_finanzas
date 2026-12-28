@@ -5,12 +5,11 @@ import { TransactionModal } from "./components/TransactionModal";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { PrivacyProvider } from "./context/PrivacyContext";
 import { ThemeProvider } from "./context/ThemeContext";
+import { ActivityPage } from "./pages/ActivityPage";
 import { AssetsPage } from "./pages/AssetsPage";
 import { DashboardPage } from "./pages/DashboardPage";
-import { LedgerPage } from "./pages/LedgerPage";
 import { LoginPage } from "./pages/LoginPage";
-import { PendingPage } from "./pages/PendingPage";
-import { TemplatesPage } from "./pages/TemplatesPage";
+import { MorePage } from "./pages/MorePage";
 import type { Asset, DashboardSummary, Template, Transaction } from "./types";
 
 const AuthenticatedShell: React.FC = () => {
@@ -72,12 +71,13 @@ const AuthenticatedShell: React.FC = () => {
     setTxModalOpen(true);
   };
 
+  const activityBadge = (summary?.pending_count ?? 0) + (summary?.unreviewed_count ?? 0);
+
   return (
     <Layout
       activeTab={activeTab}
       onSelectTab={setActiveTab}
-      pendingCount={summary?.pending_count ?? 0}
-      unreviewedCount={summary?.unreviewed_count ?? 0}
+      activityBadge={activityBadge}
       refreshing={refreshingQuotes}
       onRefreshQuotes={() => void handleRefreshQuotes()}
       onOpenNewTx={openNewTx}
@@ -89,25 +89,20 @@ const AuthenticatedShell: React.FC = () => {
           onUseTemplate={openUseTemplate}
         />
       )}
-      {activeTab === "ledger" && (
-        <LedgerPage
+      {activeTab === "activity" && (
+        <ActivityPage
+          assets={assets}
+          pendingCount={summary?.pending_count ?? 0}
           refreshSignal={refreshSignal}
           onEditTx={openEditTx}
           onChanged={() => void reloadAll()}
         />
       )}
-      {activeTab === "pending" && (
-        <PendingPage
-          assets={assets}
-          refreshSignal={refreshSignal}
-          onResolved={() => void reloadAll()}
-        />
-      )}
       {activeTab === "assets" && (
         <AssetsPage assets={assets} onChanged={() => void reloadAll()} />
       )}
-      {activeTab === "templates" && (
-        <TemplatesPage
+      {activeTab === "more" && (
+        <MorePage
           templates={templates}
           assets={assets}
           onChanged={() => void reloadAll()}
@@ -132,8 +127,8 @@ const RootGate: React.FC = () => {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-sm text-[var(--text-muted)]">
-        Iniciando sesión segura...
+      <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center text-[13px] text-[var(--label-secondary)]">
+        Cargando...
       </div>
     );
   }

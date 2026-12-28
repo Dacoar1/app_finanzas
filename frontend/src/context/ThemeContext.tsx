@@ -41,7 +41,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     document.documentElement.classList.toggle("dark", resolvedDark);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute("content", resolvedDark ? "#070b14" : "#f2f4f8");
+      meta.setAttribute("content", resolvedDark ? "#000000" : "#F2F2F7");
     }
   }, [resolvedDark]);
 
