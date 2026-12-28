@@ -54,8 +54,10 @@ function looksLikeBrokerEmail_(subject, bodyText) {
   return (
     s.includes("confirmación de operación de valores") ||
     s.includes("confirmacion de operacion de valores") ||
+    s.includes("orden de traspaso de iic") ||
     s.includes("cro sell request confirmed") ||
     (b.includes("código isin:") && b.includes("referencia operación")) ||
+    (b.includes("código isin:") && b.includes("referencia traspaso")) ||
     (b.includes("you have sold") && b.includes("btc"))
   );
 }

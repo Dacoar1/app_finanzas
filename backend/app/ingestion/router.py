@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import hmac
 import json
@@ -14,8 +14,13 @@ from sqlalchemy.orm import Session
 from app.auth.security import get_current_user
 from app.config import Settings, get_settings
 from app.db import get_db
+from app.engine.fifo import LedgerTx, ZERO, run_fifo_engine
 from app.ingestion.cryptocom import parse_cryptocom_email
-from app.ingestion.myinvestor import parse_myinvestor_email
+from app.ingestion.myinvestor import (
+    is_myinvestor_transfer_email,
+    parse_myinvestor_email,
+    parse_myinvestor_transfer_email,
+)
 from app.ingestion.utils import detect_platform, html_to_clean_text
 from app.models import Asset, PendingEmail, Transaction, User
 from app.quotes.providers import fetch_crypto_historical_eur_on_date
@@ -140,6 +145,200 @@ async def ingest_email(
         )
 
     if platform == "myinvestor":
+        # Specialized handler for MyInvestor IIC Transfer Confirmation emails
+        # ('EJECUCION DE UNA ORDEN DE TRASPASO DE IIC ...')
+        if is_myinvestor_transfer_email(payload.subject, payload.body_text, payload.body_html):
+            try:
+                tr = parse_myinvestor_transfer_email(payload.body_text, payload.body_html)
+            except Exception as exc:
+                pending = _store_pending(
+                    db=db,
+                    external_id=f"msg:{payload.message_id}",
+                    payload=payload,
+                    clean_text=clean_text,
+                    platform="myinvestor",
+                    pending_status="parse_error",
+                    error_message=str(exc),
+                    draft={"platform": "myinvestor"},
+                )
+                return EmailIngestResponse(
+                    status="pending",
+                    pending_id=pending.id,
+                    external_id=pending.external_id,
+                    detail=str(exc),
+                )
+
+            group_id = f"myinv-tr:{tr.transfer_ref}"
+            leg_ext_id = f"myinvestor:tr:{tr.transfer_ref}:{tr.leg}"
+            existing_leg = db.scalar(select(Transaction).where(Transaction.external_id == leg_ext_id))
+            if existing_leg:
+                return EmailIngestResponse(
+                    status="ignored_duplicate",
+                    transaction_id=existing_leg.id,
+                    external_id=leg_ext_id,
+                    detail="Traspaso ya registrado (o editado/descartado manualmente)",
+                )
+
+            src_asset = _find_or_create_myinvestor_asset(db, tr.source_isin, tr.source_name, tr.currency)
+            dst_asset = _find_or_create_myinvestor_asset(db, tr.dest_isin, tr.dest_name, tr.currency)
+
+            if tr.leg == "out":
+                # If an auto-generated placeholder transfer_out existed from an earlier SUSCR email, update it
+                auto_out_id = f"myinvestor:tr:{tr.transfer_ref}:out-auto"
+                auto_out = db.scalar(select(Transaction).where(Transaction.external_id == auto_out_id))
+                if auto_out and not auto_out.is_manual_override:
+                    auto_out.trade_date = tr.trade_date
+                    auto_out.value_date = tr.value_date
+                    auto_out.quantity = tr.quantity
+                    auto_out.unit_price = tr.unit_price
+                    auto_out.gross_amount = tr.gross_amount
+                    auto_out.fees = tr.fees
+                    auto_out.net_amount_eur = tr.net_amount_eur
+                    auto_out.external_id = leg_ext_id
+                    auto_out.notes = f"Reembolso por traspaso hacia {dst_asset.name}"
+                    db.add(auto_out)
+                    db.commit()
+                    db.refresh(auto_out)
+                    return EmailIngestResponse(
+                        status="consolidated",
+                        transaction_id=auto_out.id,
+                        external_id=leg_ext_id,
+                    )
+
+                tx_out = Transaction(
+                    platform="myinvestor",
+                    asset_id=src_asset.id,
+                    tx_type="transfer_out",
+                    trade_date=tr.trade_date,
+                    value_date=tr.value_date,
+                    quantity=tr.quantity,
+                    unit_price=tr.unit_price,
+                    gross_amount=tr.gross_amount,
+                    fees=tr.fees,
+                    tax_withheld=Decimal("0"),
+                    net_amount_eur=tr.net_amount_eur,
+                    currency=tr.currency,
+                    fx_rate_to_eur=Decimal("1"),
+                    transfer_group_id=group_id,
+                    source_metadata_json=json.dumps({"raw_operation": tr.raw_operation, "dest_isin": tr.dest_isin}, ensure_ascii=False),
+                    source="email",
+                    external_id=leg_ext_id,
+                    review_status="auto_unreviewed",
+                    is_manual_override=False,
+                    is_deleted=False,
+                    notes=f"Reembolso por traspaso hacia {dst_asset.name}",
+                )
+                db.add(tx_out)
+                db.commit()
+                db.refresh(tx_out)
+                return EmailIngestResponse(
+                    status="consolidated",
+                    transaction_id=tx_out.id,
+                    external_id=leg_ext_id,
+                )
+
+            # tr.leg == "in" (SUSCR.POR TRASPASO): create transfer_in on dest_asset and
+            # automatically create companion transfer_out on source_asset if not already present.
+            existing_out = db.scalar(
+                select(Transaction).where(
+                    Transaction.transfer_group_id == group_id,
+                    Transaction.tx_type == "transfer_out",
+                    Transaction.is_deleted.is_(False),
+                )
+            )
+            if not existing_out:
+                prior_rows = db.scalars(
+                    select(Transaction)
+                    .where(
+                        Transaction.is_deleted.is_(False),
+                        Transaction.trade_date <= tr.trade_date,
+                    )
+                    .order_by(Transaction.trade_date.asc(), Transaction.id.asc())
+                ).all()
+                fifo_prior = run_fifo_engine(
+                    [
+                        LedgerTx(
+                            id=r.id,
+                            platform=r.platform,
+                            asset_id=r.asset_id,
+                            tx_type=r.tx_type,
+                            trade_date=r.trade_date,
+                            quantity=r.quantity,
+                            net_amount_eur=r.net_amount_eur,
+                            gross_amount=r.gross_amount,
+                            fees=r.fees,
+                            tax_withheld=r.tax_withheld,
+                            fx_rate_to_eur=r.fx_rate_to_eur,
+                            market_value_ref_eur=r.market_value_ref_eur,
+                            transfer_group_id=r.transfer_group_id,
+                            split_ratio=r.split_ratio,
+                        )
+                        for r in prior_rows
+                    ]
+                )
+                open_src_qty = sum(
+                    (lot.quantity for lot in fifo_prior.open_lots_by_asset.get(src_asset.id, [])),
+                    ZERO,
+                )
+                if open_src_qty > ZERO:
+                    implied_unit_px = (tr.net_amount_eur / open_src_qty).quantize(Decimal("0.0001"))
+                    auto_out = Transaction(
+                        platform="myinvestor",
+                        asset_id=src_asset.id,
+                        tx_type="transfer_out",
+                        trade_date=tr.trade_date - timedelta(minutes=1),
+                        value_date=tr.value_date,
+                        quantity=open_src_qty,
+                        unit_price=implied_unit_px,
+                        gross_amount=tr.gross_amount,
+                        fees=Decimal("0"),
+                        tax_withheld=Decimal("0"),
+                        net_amount_eur=tr.net_amount_eur,
+                        currency=tr.currency,
+                        fx_rate_to_eur=Decimal("1"),
+                        transfer_group_id=group_id,
+                        source_metadata_json=json.dumps({"auto_generated_from": leg_ext_id, "dest_isin": tr.dest_isin}, ensure_ascii=False),
+                        source="email",
+                        external_id=f"myinvestor:tr:{tr.transfer_ref}:out-auto",
+                        review_status="auto_unreviewed",
+                        is_manual_override=False,
+                        is_deleted=False,
+                        notes=f"Traspaso total hacia {dst_asset.name} (arrastre FIFO)",
+                    )
+                    db.add(auto_out)
+
+            tx_in = Transaction(
+                platform="myinvestor",
+                asset_id=dst_asset.id,
+                tx_type="transfer_in",
+                trade_date=tr.trade_date,
+                value_date=tr.value_date,
+                quantity=tr.quantity,
+                unit_price=tr.unit_price,
+                gross_amount=tr.gross_amount,
+                fees=tr.fees,
+                tax_withheld=Decimal("0"),
+                net_amount_eur=tr.net_amount_eur,
+                currency=tr.currency,
+                fx_rate_to_eur=Decimal("1"),
+                transfer_group_id=group_id,
+                source_metadata_json=json.dumps({"raw_operation": tr.raw_operation, "source_isin": tr.source_isin}, ensure_ascii=False),
+                source="email",
+                external_id=leg_ext_id,
+                review_status="auto_unreviewed",
+                is_manual_override=False,
+                is_deleted=False,
+                notes=f"Suscripción por traspaso desde {src_asset.name}",
+            )
+            db.add(tx_in)
+            db.commit()
+            db.refresh(tx_in)
+            return EmailIngestResponse(
+                status="consolidated",
+                transaction_id=tx_in.id,
+                external_id=leg_ext_id,
+            )
+
         try:
             parsed = parse_myinvestor_email(payload.body_text, payload.body_html)
         except Exception as exc:

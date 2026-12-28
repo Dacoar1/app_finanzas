@@ -278,7 +278,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
         {/* Multi-Select Accumulative Asset Filter Chips */}
         {summary.holdings.length > 1 && (
-          <div className="mt-3 flex items-center gap-1.5 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
+          <div className="mt-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap pb-0.5 -mx-4 px-4 sm:mx-0 sm:px-0">
             <button
               onClick={() => setSelectedAssetIds([])}
               className={`px-3 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition cursor-pointer ${

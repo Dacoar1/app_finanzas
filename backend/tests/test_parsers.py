@@ -2,7 +2,11 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 
 from app.ingestion.cryptocom import parse_cryptocom_email
-from app.ingestion.myinvestor import parse_myinvestor_email
+from app.ingestion.myinvestor import (
+    is_myinvestor_transfer_email,
+    parse_myinvestor_email,
+    parse_myinvestor_transfer_email,
+)
 from app.ingestion.utils import detect_platform
 
 ANONYMIZED_MYINVESTOR_SAMPLE = """
@@ -108,3 +112,57 @@ def test_parse_cryptocom_forwarded_and_forwarding_immune_dedup():
     assert p1.trade_date == datetime(2026, 12, 2, 14, 30, tzinfo=timezone.utc)
     # Forwarding twice yields identical external_id
     assert p1.external_id == p2.external_id
+
+
+ANONYMIZED_MYINVESTOR_IIC_TRANSFER = """
+EJECUCION DE UNA ORDEN DE TRASPASO DE IIC
+DATOS PERSONALES
+ 	 	Titular   NOMBRE APELLIDO
+ 	 	 	Cta. asociada   XXXX XXXX XXXX XXXX XXXX 0000	 	Divisa   EUR
+País  	 	Cuenta   XXXX-XXXX-XX-XXXXXX0001
+
+Referencia Traspaso	 	 
+0232130414549	 	 
+
+Valor (Fondo Reembolsado)	 	Valor (Fondo Suscrito)
+MSCI WORLD INDEX P ACC EUR
+Código ISIN: IE00BYX5NX33
+Entidad Gestora: FIDELITY UCITS II ICAV
+Entidad Comercializadora: BANCO INVERSIS, S.A.	 	ISHARES DEVELOPED WRD IN S EUR
+Código ISIN: IE000ZYRH0Q7
+Entidad Gestora: BLACKROCK INSTITUTIONAL CASH
+Entidad Comercializadora: BANCO INVERSIS, S.A.
+
+DETALLE OPERACIÓN
+Operación	 	 
+SUSCR.POR TRASPASO I	 	 
+
+Fecha Operación	 	Fecha Valor	 	 	 	 
+03/10/2025	 	02/10/2025	 	 	 	 
+
+Número de Participaciones	 	Valor Liquidativo	 	Importe Bruto
+77.92	 	10.41 EUR	 	811.04 EUR
+
+Comisiones	 	Gastos	 	Importe Neto
+0.00 EUR	 	0.00 EUR	 	811.04 EUR
+"""
+
+
+def test_parse_myinvestor_iic_transfer_email():
+    subj = "Fwd: EJECUCION DE UNA ORDEN DE TRASPASO DE IIC ISHARES DEVELOPED WRD IN S EUR"
+    assert detect_platform("mi-cuenta@gmail.com", subj, ANONYMIZED_MYINVESTOR_IIC_TRANSFER) == "myinvestor"
+    assert is_myinvestor_transfer_email(subj, ANONYMIZED_MYINVESTOR_IIC_TRANSFER, "") is True
+
+    tr = parse_myinvestor_transfer_email(ANONYMIZED_MYINVESTOR_IIC_TRANSFER, "")
+    assert tr.transfer_ref == "0232130414549"
+    assert tr.leg == "in"
+    assert tr.source_isin == "IE00BYX5NX33"
+    assert tr.source_name == "MSCI WORLD INDEX P ACC EUR"
+    assert tr.dest_isin == "IE000ZYRH0Q7"
+    assert tr.dest_name == "ISHARES DEVELOPED WRD IN S EUR"
+    assert tr.trade_date.date() == date(2025, 10, 3)
+    assert tr.value_date == date(2025, 10, 2)
+    assert tr.quantity == Decimal("77.92")
+    assert tr.unit_price == Decimal("10.41")
+    assert tr.net_amount_eur == Decimal("811.04")
+    assert tr.fees == Decimal("0.00")

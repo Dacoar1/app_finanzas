@@ -125,6 +125,9 @@ def detect_platform(sender: str, subject: str, clean_text: str) -> str | None:
         or "confirmacion de operacion de valores" in subj
         or "confirmación de operación de valores" in body
         or "confirmacion de operacion de valores" in body
+        or "orden de traspaso de iic" in subj
+        or "orden de traspaso de iic" in body
+        or "referencia traspaso" in body
         or "myinvestor.es" in snd
         or ("código isin:" in body and "referencia operación" in body)
         or ("codigo isin:" in body and "referencia operacion" in body)

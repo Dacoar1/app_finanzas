@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, patch
 from app.jobs.backup import create_sqlite_gzip_backup
 from tests.test_parsers import (
     ANONYMIZED_CRYPTOCOM_SAMPLE,
+    ANONYMIZED_MYINVESTOR_IIC_TRANSFER,
     ANONYMIZED_MYINVESTOR_SAMPLE,
     ANONYMIZED_MYINVESTOR_TRANSFER,
 )
@@ -201,3 +202,65 @@ def test_full_end_to_end_ledger_ingest_override_tombstone_and_export(client, tes
     with gzip.open(gz_backup, "rb") as f:
         header = f.read(16)
     assert header.startswith(b"SQLite format 3")
+
+
+def test_myinvestor_iic_transfer_zeros_source_and_carries_fifo_cost(client, test_settings):
+    _login(client)
+
+    # 1. Original purchase of Fidelity MSCI World (IE00BYX5NX33) in 2024 for 700 EUR
+    src_asset = client.post(
+        "/api/assets",
+        json={
+            "name": "MSCI WORLD INDEX P ACC EUR",
+            "isin": "IE00BYX5NX33",
+            "asset_class": "fund",
+            "quote_provider": "ft",
+            "quote_symbol": "IE00BYX5NX33",
+            "quote_currency": "EUR",
+        },
+    ).json()
+
+    buy = client.post(
+        "/api/transactions",
+        json={
+            "platform": "myinvestor",
+            "asset_id": src_asset["id"],
+            "tx_type": "buy",
+            "trade_date": "2024-05-10T12:00:00Z",
+            "quantity": "50",
+            "unit_price": "14.00",
+            "gross_amount": "700.00",
+            "fees": "0",
+            "net_amount_eur": "700.00",
+        },
+    )
+    assert buy.status_code == 201
+
+    # 2. Ingest MyInvestor IIC Transfer email Fidelity -> iShares (2025-10-03)
+    res = client.post(
+        "/api/ingest/email",
+        headers={"X-Ingest-Token": test_settings.ingest_api_token},
+        json={
+            "message_id": "msg-iic-transfer-1",
+            "sender": "personal@gmail.com",
+            "subject": "Fwd: EJECUCION DE UNA ORDEN DE TRASPASO DE IIC ISHARES DEVELOPED WRD IN S EUR",
+            "body_text": ANONYMIZED_MYINVESTOR_IIC_TRANSFER,
+            "body_html": "",
+        },
+    )
+    assert res.status_code == 200
+    assert res.json()["status"] == "consolidated"
+
+    # 3. Verify Fidelity is gone from active holdings, iShares holds 77.92 shares with 700 EUR FIFO cost & 0 realized PnL
+    summary = client.get("/api/dashboard/summary").json()
+    assert Decimal(summary["realized_pnl_eur"]) == Decimal("0")
+    assert len(summary["holdings"]) == 1
+    holding = summary["holdings"][0]
+    assert holding["isin"] == "IE000ZYRH0Q7"
+    assert Decimal(holding["quantity"]) == Decimal("77.92")
+    assert Decimal(holding["cost_basis_eur"]) == Decimal("700.00")
+
+    # 4. Verify FIFO lot preserves original 2024-05-10 acquisition date
+    lots = client.get(f"/api/dashboard/lots/{holding['asset_id']}").json()
+    assert len(lots["open_lots"]) == 1
+    assert lots["open_lots"][0]["acq_date"].startswith("2024-05-10")
