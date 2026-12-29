@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -10,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.auth.security import get_current_user
 from app.db import get_db
 from app.models import Asset, PriceHistory, Transaction, User
+from app.quotes.providers import fetch_ohlc_history_eur
 from app.quotes.service import refresh_all_quotes, refresh_asset_quote, resolve_effective_price, sync_asset_history
 from app.schemas import (
     AssetCreate,
@@ -22,6 +24,9 @@ from app.schemas import (
 )
 
 router = APIRouter(prefix="/api/assets", tags=["assets"])
+
+_OHLC_CACHE: dict[tuple[int, str], tuple[datetime, list[dict]]] = {}
+_OHLC_CACHE_TTL_SECONDS = 900  # 15 minutes
 
 
 def _serialize_asset(asset: Asset) -> AssetOut:
@@ -184,9 +189,10 @@ async def get_asset_price_history(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Activo no encontrado")
 
     today = date.today()
+    now_utc = datetime.now(timezone.utc)
     rk = (range or "1A").upper()
     if rk == "1M":
-        start_d = today - timedelta(days=30)
+        start_d: date | None = today - timedelta(days=30)
     elif rk == "3M":
         start_d = today - timedelta(days=90)
     elif rk == "YTD":
@@ -196,84 +202,143 @@ async def get_asset_price_history(
     elif rk in ("3A", "3Y"):
         start_d = today - timedelta(days=365 * 3)
     else:
-        start_d = today - timedelta(days=365 * 5)
-
-    rows = list(
-        db.scalars(
-            select(PriceHistory)
-            .where(PriceHistory.asset_id == asset.id, PriceHistory.price_date >= start_d)
-            .order_by(PriceHistory.price_date.asc())
-        ).all()
-    )
-
-    # Auto-sync missing daily market history from provider if cache is sparse or missing early/recent data
-    needs_sync = (
-        asset.quote_provider != "manual"
-        and (
-            len(rows) < 10
-            or (rows and (rows[0].price_date - start_d).days > 14)
-            or (rows and (today - rows[-1].price_date).days > 4)
-        )
-    )
-    if needs_sync:
-        try:
-            inserted = await sync_asset_history(db, asset, start_date=start_d, end_date=today)
-            if inserted > 0:
-                rows = list(
-                    db.scalars(
-                        select(PriceHistory)
-                        .where(PriceHistory.asset_id == asset.id, PriceHistory.price_date >= start_d)
-                        .order_by(PriceHistory.price_date.asc())
-                    ).all()
-                )
-        except Exception:
-            pass
+        # MAX / ALL: earliest available record
+        start_d = None
 
     eff = resolve_effective_price(asset)
-    points_map: dict[date, Decimal] = {r.price_date: r.close_eur for r in rows}
+    ohlc_points: list[dict] = []
 
-    # If manual-only or provider returned nothing, fall back to known tx unit prices
-    if not points_map:
-        txs = db.scalars(
-            select(Transaction)
-            .where(
+    if asset.quote_provider != "manual":
+        cache_key = (asset.id, rk)
+        cached = _OHLC_CACHE.get(cache_key)
+        if cached and (now_utc - cached[0]).total_seconds() < _OHLC_CACHE_TTL_SECONDS:
+            ohlc_points = cached[1]
+        else:
+            try:
+                async with httpx.AsyncClient() as client:
+                    fetched = await fetch_ohlc_history_eur(
+                        asset_class=asset.asset_class,
+                        quote_provider=asset.quote_provider,
+                        quote_symbol=asset.quote_symbol,
+                        quote_currency=asset.quote_currency,
+                        range_key=rk,
+                        client=client,
+                        isin=asset.isin,
+                    )
+                if fetched:
+                    ohlc_points = fetched
+                    _OHLC_CACHE[cache_key] = (now_utc, fetched)
+                    # Also persist closes into SQLite price_history for portfolio chart richness
+                    existing_dates = set(
+                        db.scalars(
+                            select(PriceHistory.price_date).where(PriceHistory.asset_id == asset.id)
+                        ).all()
+                    )
+                    added = False
+                    for pt in fetched:
+                        if pt["date"] not in existing_dates:
+                            db.add(
+                                PriceHistory(
+                                    asset_id=asset.id,
+                                    price_date=pt["date"],
+                                    close_eur=pt["price_eur"],
+                                    source=asset.quote_provider,
+                                )
+                            )
+                            existing_dates.add(pt["date"])
+                            added = True
+                    if added:
+                        db.commit()
+            except Exception:
+                pass
+
+    # Fallback to SQLite price_history + transaction prices when offline or manual-only
+    if not ohlc_points:
+        stmt = select(PriceHistory).where(PriceHistory.asset_id == asset.id)
+        if start_d is not None:
+            stmt = stmt.where(PriceHistory.price_date >= start_d)
+        rows = list(db.scalars(stmt.order_by(PriceHistory.price_date.asc())).all())
+        if not rows and start_d is not None and asset.quote_provider != "manual":
+            try:
+                await sync_asset_history(db, asset, start_date=start_d, end_date=today)
+                rows = list(db.scalars(stmt.order_by(PriceHistory.price_date.asc())).all())
+            except Exception:
+                pass
+
+        points_map: dict[date, Decimal] = {r.price_date: r.close_eur for r in rows}
+        if not points_map:
+            tx_stmt = select(Transaction).where(
                 Transaction.asset_id == asset.id,
                 Transaction.is_deleted.is_(False),
-                Transaction.trade_date >= datetime(start_d.year, start_d.month, start_d.day, tzinfo=timezone.utc),
             )
-            .order_by(Transaction.trade_date.asc())
-        ).all()
-        for tx in txs:
-            if tx.unit_price > 0:
-                points_map[tx.trade_date.date()] = tx.unit_price * tx.fx_rate_to_eur
+            if start_d is not None:
+                tx_stmt = tx_stmt.where(
+                    Transaction.trade_date >= datetime(start_d.year, start_d.month, start_d.day, tzinfo=timezone.utc)
+                )
+            for tx in db.scalars(tx_stmt.order_by(Transaction.trade_date.asc())).all():
+                if tx.unit_price > 0:
+                    points_map[tx.trade_date.date()] = tx.unit_price * tx.fx_rate_to_eur
 
-    if eff["effective_price_eur"] is not None:
-        points_map[today] = eff["effective_price_eur"]
+        if eff["effective_price_eur"] is not None:
+            points_map[today] = eff["effective_price_eur"]
 
-    sorted_pts = sorted(points_map.items(), key=lambda kv: kv[0])
-    points_out = [PricePointOut(date=d, price_eur=px) for d, px in sorted_pts]
+        ohlc_points = [
+            {
+                "date": d,
+                "open_eur": px,
+                "high_eur": px,
+                "low_eur": px,
+                "price_eur": px,
+            }
+            for d, px in sorted(points_map.items(), key=lambda kv: kv[0])
+        ]
+    elif eff["effective_price_eur"] is not None:
+        # Ensure latest point reflects effective live price if today isn't included yet
+        if ohlc_points[-1]["date"] < today:
+            last_c = ohlc_points[-1]["price_eur"]
+            live_px = eff["effective_price_eur"]
+            ohlc_points = [
+                *ohlc_points,
+                {
+                    "date": today,
+                    "open_eur": last_c,
+                    "high_eur": max(last_c, live_px),
+                    "low_eur": min(last_c, live_px),
+                    "price_eur": live_px,
+                },
+            ]
+
+    points_out = [
+        PricePointOut(
+            date=p["date"],
+            price_eur=p["price_eur"],
+            open_eur=p.get("open_eur"),
+            high_eur=p.get("high_eur"),
+            low_eur=p.get("low_eur"),
+        )
+        for p in ohlc_points
+    ]
 
     change_eur: Decimal | None = None
     change_pct: Decimal | None = None
     high_eur: Decimal | None = None
     low_eur: Decimal | None = None
-    if len(sorted_pts) >= 2:
-        first_px = sorted_pts[0][1]
-        last_px = sorted_pts[-1][1]
+    if len(points_out) >= 2:
+        first_px = points_out[0].price_eur
+        last_px = points_out[-1].price_eur
         change_eur = last_px - first_px
         if first_px > 0:
             change_pct = (change_eur / first_px) * Decimal("100")
-    if sorted_pts:
-        prices = [px for _, px in sorted_pts]
-        high_eur = max(prices)
-        low_eur = min(prices)
+    if points_out:
+        high_eur = max((p.high_eur or p.price_eur) for p in points_out)
+        low_eur = min((p.low_eur or p.price_eur) for p in points_out)
 
     return AssetPriceHistoryOut(
         asset_id=asset.id,
         asset_name=asset.name,
         isin=asset.isin,
         asset_class=asset.asset_class,
-        current_price_eur=eff["effective_price_eur"] or (sorted_pts[-1][1] if sorted_pts else None),
+        current_price_eur=eff["effective_price_eur"] or (points_out[-1].price_eur if points_out else None),
         price_source=eff["price_source"],
         change_eur=change_eur,
         change_pct=change_pct,

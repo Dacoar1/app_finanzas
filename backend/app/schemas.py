@@ -349,6 +349,9 @@ class AssetLotsDetailOut(BaseModel):
 class PricePointOut(BaseModel):
     date: date
     price_eur: Decimal
+    open_eur: Decimal | None = None
+    high_eur: Decimal | None = None
+    low_eur: Decimal | None = None
 
 
 class AssetPriceHistoryOut(BaseModel):

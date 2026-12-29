@@ -32,7 +32,7 @@ def _tx_to_ledger(tx: Transaction) -> LedgerTx:
 
 
 def _range_start_date(range_key: str, first_tx_date: date, today: date) -> date:
-    rk = (range_key or "ALL").upper()
+    rk = (range_key or "MAX").upper()
     if rk == "1M":
         return max(first_tx_date, today - timedelta(days=30))
     if rk == "3M":
@@ -41,6 +41,8 @@ def _range_start_date(range_key: str, first_tx_date: date, today: date) -> date:
         return max(first_tx_date, date(today.year, 1, 1))
     if rk in ("1Y", "1A"):
         return max(first_tx_date, today - timedelta(days=365))
+    if rk in ("3Y", "3A"):
+        return max(first_tx_date, today - timedelta(days=365 * 3))
     return first_tx_date
 
 

@@ -340,3 +340,140 @@ async def fetch_daily_history_eur(
             return []
 
     return []
+
+
+async def fetch_ohlc_history_eur(
+    asset_class: str,
+    quote_provider: str,
+    quote_symbol: str | None,
+    quote_currency: str,
+    range_key: str,
+    client: httpx.AsyncClient,
+    isin: str | None = None,
+) -> list[dict]:
+    """Fetches real OHLC historical series in EUR for 1M, 3M, YTD, 1A, 3A, or MAX."""
+    rk = (range_key or "1A").upper()
+    today = date.today()
+
+    if asset_class == "crypto":
+        sym = (quote_symbol or "BTC").upper().strip()
+        pair = sym if sym.endswith("EUR") else f"{sym}EUR"
+        interval = "1w" if rk in ("3A", "3Y", "MAX", "ALL") else "1d"
+        params: dict[str, str | int] = {"symbol": pair, "interval": interval, "limit": 1000}
+        if rk == "1M":
+            sd = today - timedelta(days=30)
+            params["startTime"] = int(datetime(sd.year, sd.month, sd.day, tzinfo=timezone.utc).timestamp() * 1000)
+        elif rk == "3M":
+            sd = today - timedelta(days=90)
+            params["startTime"] = int(datetime(sd.year, sd.month, sd.day, tzinfo=timezone.utc).timestamp() * 1000)
+        elif rk == "YTD":
+            sd = date(today.year, 1, 1)
+            params["startTime"] = int(datetime(sd.year, sd.month, sd.day, tzinfo=timezone.utc).timestamp() * 1000)
+        elif rk in ("1A", "1Y"):
+            sd = today - timedelta(days=365)
+            params["startTime"] = int(datetime(sd.year, sd.month, sd.day, tzinfo=timezone.utc).timestamp() * 1000)
+        elif rk in ("3A", "3Y"):
+            sd = today - timedelta(days=365 * 3)
+            params["startTime"] = int(datetime(sd.year, sd.month, sd.day, tzinfo=timezone.utc).timestamp() * 1000)
+        try:
+            resp = await client.get(
+                "https://data-api.binance.vision/api/v3/klines",
+                params=params,
+                timeout=12.0,
+            )
+            if resp.status_code == 200:
+                out: list[dict] = []
+                for row in resp.json():
+                    d = datetime.fromtimestamp(row[0] / 1000.0, tz=timezone.utc).date()
+                    o = _to_decimal(row[1])
+                    h = _to_decimal(row[2])
+                    l = _to_decimal(row[3])
+                    c = _to_decimal(row[4])
+                    if c and c > 0:
+                        out.append(
+                            {
+                                "date": d,
+                                "open_eur": o if (o and o > 0) else c,
+                                "high_eur": h if (h and h > 0) else c,
+                                "low_eur": l if (l and l > 0) else c,
+                                "price_eur": c,
+                            }
+                        )
+                return out
+        except Exception as exc:
+            logger.warning("Binance OHLC history failed for %s (%s): %s", pair, rk, exc)
+        return []
+
+    yahoo_sym = quote_symbol
+    if asset_class == "fund":
+        if not yahoo_sym or "." not in yahoo_sym:
+            resolved = await resolve_yahoo_symbol_for_isin(isin or quote_symbol or "", client)
+            if resolved:
+                yahoo_sym = resolved
+    elif quote_provider != "yahoo":
+        yahoo_sym = None
+
+    if yahoo_sym:
+        range_map = {
+            "1M": ("1mo", "1d"),
+            "3M": ("3mo", "1d"),
+            "YTD": ("ytd", "1d"),
+            "1A": ("1y", "1d"),
+            "1Y": ("1y", "1d"),
+            "3A": ("3y", "1wk"),
+            "3Y": ("3y", "1wk"),
+            "MAX": ("max", "1wk"),
+            "ALL": ("max", "1wk"),
+        }
+        yf_range, yf_interval = range_map.get(rk, ("1y", "1d"))
+        for interval_try in ([yf_interval, "1d"] if yf_interval == "1wk" else [yf_interval]):
+            try:
+                resp = await client.get(
+                    f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_sym}",
+                    params={"interval": interval_try, "range": yf_range},
+                    headers=DEFAULT_HEADERS,
+                    timeout=12.0,
+                )
+                if resp.status_code != 200:
+                    continue
+                res = resp.json()["chart"]["result"][0]
+                meta = res["meta"]
+                ccy = (meta.get("currency") or quote_currency or "EUR").upper()
+                fx = await fetch_fx_rate_to_eur(ccy, client) or Decimal("1")
+                timestamps = res.get("timestamp") or []
+                quote = res.get("indicators", {}).get("quote", [{}])[0]
+                opens = quote.get("open") or [None] * len(timestamps)
+                highs = quote.get("high") or [None] * len(timestamps)
+                lows = quote.get("low") or [None] * len(timestamps)
+                closes = quote.get("close") or [None] * len(timestamps)
+
+                out = []
+                for ts, o, h, l, c in zip(timestamps, opens, highs, lows, closes):
+                    c_dec = _to_decimal(c)
+                    if not c_dec or c_dec <= 0:
+                        continue
+                    o_dec = _to_decimal(o)
+                    h_dec = _to_decimal(h)
+                    l_dec = _to_decimal(l)
+                    c_eur = c_dec * fx
+                    o_eur = (o_dec * fx) if (o_dec and o_dec > 0) else c_eur
+                    h_eur = (h_dec * fx) if (h_dec and h_dec > 0) else max(o_eur, c_eur)
+                    l_eur = (l_dec * fx) if (l_dec and l_dec > 0) else min(o_eur, c_eur)
+                    d = datetime.fromtimestamp(ts, tz=timezone.utc).date()
+                    out.append(
+                        {
+                            "date": d,
+                            "open_eur": o_eur,
+                            "high_eur": max(h_eur, o_eur, c_eur),
+                            "low_eur": min(l_eur, o_eur, c_eur),
+                            "price_eur": c_eur,
+                        }
+                    )
+                if interval_try == "1wk" and len(out) < 20:
+                    continue
+                if out:
+                    return out
+            except Exception as exc:
+                logger.warning("Yahoo OHLC history failed for %s (%s): %s", yahoo_sym, rk, exc)
+
+    return []

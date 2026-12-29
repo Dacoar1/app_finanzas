@@ -183,6 +183,9 @@ export interface AssetLotsDetail {
 export interface PricePoint {
   date: string;
   price_eur: string;
+  open_eur?: string | null;
+  high_eur?: string | null;
+  low_eur?: string | null;
 }
 
 export interface AssetPriceHistory {

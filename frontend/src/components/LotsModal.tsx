@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { CandlestickChart as CandleIcon, TrendingUp, X } from "lucide-react";
 import { Area, AreaChart, ReferenceLine, ResponsiveContainer, Tooltip, YAxis } from "recharts";
 import { apiFetch } from "../api/client";
+import { CandlestickChart, type CandleDatum } from "./CandlestickChart";
 import { usePrivacy } from "../context/PrivacyContext";
 import { useTheme } from "../context/ThemeContext";
 import type { AssetLotsDetail, AssetPriceHistory } from "../types";
@@ -18,7 +19,14 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
   const [detail, setDetail] = useState<AssetLotsDetail | null>(null);
   const [priceHist, setPriceHist] = useState<AssetPriceHistory | null>(null);
   const [range, setRange] = useState<string>("1A");
-  const [scrub, setScrub] = useState<{ date: string; price: number } | null>(null);
+  const [chartType, setChartType] = useState<"line" | "candle">("line");
+  const [scrub, setScrub] = useState<{
+    date: string;
+    price: number;
+    open?: number;
+    high?: number;
+    low?: number;
+  } | null>(null);
   const [loadingLots, setLoadingLots] = useState(false);
   const [loadingChart, setLoadingChart] = useState(false);
 
@@ -45,12 +53,22 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
 
   if (!assetId) return null;
 
-  const chartData = (priceHist?.points ?? []).map((p) => ({
+  const chartData = (priceHist?.points ?? []).map((p) => {
+    const close = Number(toNum(p.price_eur).toFixed(4));
+    const open = p.open_eur ? Number(toNum(p.open_eur).toFixed(4)) : close;
+    const high = p.high_eur ? Number(toNum(p.high_eur).toFixed(4)) : Math.max(open, close);
+    const low = p.low_eur ? Number(toNum(p.low_eur).toFixed(4)) : Math.min(open, close);
+    return { date: p.date, price: close, open, high, low };
+  });
+
+  const candleData: CandleDatum[] = chartData.map((p) => ({
     date: p.date,
-    price: Number(toNum(p.price_eur).toFixed(4)),
+    open: p.open,
+    high: p.high,
+    low: p.low,
+    close: p.price,
   }));
 
-  // Compute user's average purchase price across open lots (optional subtle reference line)
   const totalOpenQty = (detail?.open_lots ?? []).reduce((a, l) => a + toNum(l.quantity), 0);
   const totalOpenCost = (detail?.open_lots ?? []).reduce((a, l) => a + toNum(l.cost_eur), 0);
   const avgBuyPrice = totalOpenQty > 0 && totalOpenCost > 0 ? totalOpenCost / totalOpenQty : null;
@@ -115,34 +133,79 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
         </div>
 
         <div className="p-5 space-y-6 overflow-y-auto safe-bottom">
-          {/* === STANDALONE ASSET MARKET PRICE EVOLUTION (Apple Stocks / Trade Republic) === */}
+          {/* === STANDALONE ASSET MARKET PRICE EVOLUTION (LINE OR CANDLESTICKS) === */}
           <section className="space-y-3">
-            <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
-                Cotización del activo
-              </div>
-              <div className="mt-1 flex items-baseline gap-2.5 flex-wrap">
-                <div className="text-[30px] font-bold tracking-[-0.03em] leading-none tabular-nums text-[var(--label-primary)]">
-                  {displayPrice !== null ? formatEur(displayPrice, false) : "—"}
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
+                  Cotización del activo
                 </div>
-                {displayDelta !== null && (
-                  <span
-                    className={`text-[13px] font-semibold tabular-nums ${
-                      isPositive ? "text-[var(--pos)]" : "text-[var(--neg)]"
-                    }`}
-                  >
-                    {isPositive ? "+" : ""}
-                    {formatEur(displayDelta, false)}
-                    {displayDeltaPct !== null ? ` (${formatPct(displayDeltaPct)})` : ""}
+                <div className="mt-1 flex items-baseline gap-2.5 flex-wrap">
+                  <div className="text-[30px] font-bold tracking-[-0.03em] leading-none tabular-nums text-[var(--label-primary)]">
+                    {displayPrice !== null ? formatEur(displayPrice, false) : "—"}
+                  </div>
+                  {displayDelta !== null && (
+                    <span
+                      className={`text-[13px] font-semibold tabular-nums ${
+                        isPositive ? "text-[var(--pos)]" : "text-[var(--neg)]"
+                      }`}
+                    >
+                      {isPositive ? "+" : ""}
+                      {formatEur(displayDelta, false)}
+                      {displayDeltaPct !== null ? ` (${formatPct(displayDeltaPct)})` : ""}
+                    </span>
+                  )}
+                  <span className="text-[12px] text-[var(--label-tertiary)]">
+                    {scrub ? formatDate(scrub.date) : range}
                   </span>
-                )}
-                <span className="text-[12px] text-[var(--label-tertiary)]">
-                  {scrub ? formatDate(scrub.date) : range}
-                </span>
+                </div>
               </div>
 
-              {/* Subtle Legend + Period Low/High */}
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--label-secondary)] tabular-nums">
+              {/* Line / Candlestick Toggle */}
+              <div className="inline-flex p-0.5 rounded-full bg-[var(--bg-chip)] shrink-0">
+                <button
+                  onClick={() => {
+                    setChartType("line");
+                    setScrub(null);
+                  }}
+                  aria-label="Gráfico de línea"
+                  title="Línea"
+                  className={`p-1.5 rounded-full transition cursor-pointer ${
+                    chartType === "line"
+                      ? "bg-[var(--bg-surface)] text-[var(--label-primary)] shadow-xs"
+                      : "text-[var(--label-secondary)]"
+                  }`}
+                >
+                  <TrendingUp className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => {
+                    setChartType("candle");
+                    setScrub(null);
+                  }}
+                  aria-label="Velas japonesas"
+                  title="Velas japonesas"
+                  className={`p-1.5 rounded-full transition cursor-pointer ${
+                    chartType === "candle"
+                      ? "bg-[var(--bg-surface)] text-[var(--label-primary)] shadow-xs"
+                      : "text-[var(--label-secondary)]"
+                  }`}
+                >
+                  <CandleIcon className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Subtle Legend + OHLC readout / Period Min-Max */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--label-secondary)] tabular-nums">
+              {chartType === "candle" && scrub?.open !== undefined ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <span>Ap <strong className="text-[var(--label-primary)]">{formatEur(scrub.open, false)}</strong></span>
+                  <span>Máx <strong className="text-[var(--pos)]">{formatEur(scrub.high, false)}</strong></span>
+                  <span>Mín <strong className="text-[var(--neg)]">{formatEur(scrub.low, false)}</strong></span>
+                  <span>Cierre <strong className="text-[var(--label-primary)]">{formatEur(scrub.price, false)}</strong></span>
+                </div>
+              ) : (
                 <div className="flex items-center gap-3">
                   <span className="inline-flex items-center gap-1.5">
                     <span
@@ -161,17 +224,17 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
                     </span>
                   )}
                 </div>
-                {priceHist?.period_low_eur && priceHist?.period_high_eur && (
-                  <span className="text-[var(--label-tertiary)]">
-                    Mín {formatEur(priceHist.period_low_eur, false)} · Máx{" "}
-                    {formatEur(priceHist.period_high_eur, false)}
-                  </span>
-                )}
-              </div>
+              )}
+              {priceHist?.period_low_eur && priceHist?.period_high_eur && (
+                <span className="text-[var(--label-tertiary)]">
+                  Mín {formatEur(priceHist.period_low_eur, false)} · Máx{" "}
+                  {formatEur(priceHist.period_high_eur, false)}
+                </span>
+              )}
             </div>
 
             <div
-              className="h-[160px] w-full select-none -mx-1"
+              className="h-[168px] w-full select-none -mx-1"
               onMouseLeave={() => setScrub(null)}
               onTouchEnd={() => setScrub(null)}
             >
@@ -183,6 +246,27 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
                 <div className="h-full rounded-2xl bg-[var(--bg-surface)] flex items-center justify-center text-[12px] text-[var(--label-tertiary)]">
                   Sin serie histórica disponible para este activo
                 </div>
+              ) : chartType === "candle" ? (
+                <CandlestickChart
+                  data={candleData}
+                  height={168}
+                  dark={resolvedDark}
+                  referenceValue={avgBuyPrice}
+                  maxCandles={48}
+                  onScrub={(c) =>
+                    setScrub(
+                      c
+                        ? {
+                            date: c.date,
+                            price: c.close,
+                            open: c.open,
+                            high: c.high,
+                            low: c.low,
+                          }
+                        : null
+                    )
+                  }
+                />
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
@@ -229,9 +313,9 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
               )}
             </div>
 
-            {/* Range Selector */}
+            {/* Range Selector including MAX */}
             <div className="flex items-center justify-between sm:justify-start sm:gap-1.5 ios-hairline-b pb-3">
-              {["1M", "3M", "YTD", "1A", "3A"].map((rk) => (
+              {["1M", "3M", "YTD", "1A", "3A", "MAX"].map((rk) => (
                 <button
                   key={rk}
                   onClick={() => setRange(rk)}

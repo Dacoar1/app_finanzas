@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, Bell, Check, ChevronRight } from "lucide-react";
+import { AlertTriangle, Bell, CandlestickChart as CandleIcon, Check, ChevronRight, TrendingUp } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip } from "recharts";
 import { apiFetch } from "../api/client";
+import { CandlestickChart, type CandleDatum } from "../components/CandlestickChart";
 import { LotsModal } from "../components/LotsModal";
 import { usePrivacy } from "../context/PrivacyContext";
 import { useTheme } from "../context/ThemeContext";
@@ -46,10 +47,18 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 }) => {
   const { hideAmounts } = usePrivacy();
   const { resolvedDark } = useTheme();
-  const [range, setRange] = useState<string>("ALL");
+  const [range, setRange] = useState<string>("MAX");
+  const [chartType, setChartType] = useState<"line" | "candle">("line");
   const [selectedAssetIds, setSelectedAssetIds] = useState<number[]>([]);
   const [history, setHistory] = useState<HistoryPoint[]>([]);
-  const [scrubPoint, setScrubPoint] = useState<{ date: string; valor: number; invertido: number } | null>(null);
+  const [scrubPoint, setScrubPoint] = useState<{
+    date: string;
+    valor: number;
+    invertido: number;
+    open?: number;
+    high?: number;
+    low?: number;
+  } | null>(null);
   const [allocTab, setAllocTab] = useState<"platform" | "class">("platform");
   const [lotsAssetId, setLotsAssetId] = useState<number | null>(null);
 
@@ -86,7 +95,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     invertido: Number(toNum(p.invested_capital_eur).toFixed(2)),
   }));
 
-  // Compute current totals for either full portfolio or accumulated selected assets
+  const candleData: CandleDatum[] = chartData.map((p) => ({
+    date: p.date,
+    open: p.valor,
+    high: p.valor,
+    low: p.valor,
+    close: p.valor,
+    invested: p.invertido,
+  }));
+
   const isFiltered = selectedAssetIds.length > 0;
   const activeHoldings = isFiltered
     ? summary.holdings.filter((h) => selectedAssetIds.includes(h.asset_id))
@@ -132,7 +149,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Subtle inline reminder pill when monthly template is due */}
       {dueReminders.length > 0 && (
         <div className="ios-group px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -151,64 +167,133 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
       )}
 
-      {/* === HERO BALANCE + EDGE-TO-EDGE SCRUBBING CHART (Trade Republic / Apple Stocks) === */}
+      {/* === HERO BALANCE + EDGE-TO-EDGE SCRUBBING CHART (LINE OR CANDLESTICKS) === */}
       <section className="pt-1">
-        <div className="px-0.5">
-          {isFiltered && (
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)] mb-1">
-              {selectedAssetIds.length === 1
-                ? activeHoldings[0]?.asset_name ?? "1 activo"
-                : `${selectedAssetIds.length} activos acumulados`}
+        <div className="px-0.5 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            {isFiltered && (
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)] mb-1">
+                {selectedAssetIds.length === 1
+                  ? activeHoldings[0]?.asset_name ?? "1 activo"
+                  : `${selectedAssetIds.length} activos acumulados`}
+              </div>
+            )}
+            <div className="text-[38px] sm:text-[44px] font-bold tracking-[-0.03em] leading-[1.08] tabular-nums text-[var(--label-primary)]">
+              {formatEur(displayValue, hideAmounts)}
             </div>
-          )}
-          <div className="text-[38px] sm:text-[44px] font-bold tracking-[-0.03em] leading-[1.08] tabular-nums text-[var(--label-primary)]">
-            {formatEur(displayValue, hideAmounts)}
-          </div>
-          <div className="mt-1.5 flex items-center gap-2 text-[14px] font-medium tabular-nums">
-            <span className={isPositive ? "text-[var(--pos)]" : "text-[var(--neg)]"}>
-              {isPositive ? "+" : ""}
-              {formatEur(displayPnl, hideAmounts)}
-              {displayPnlPct !== null ? ` (${formatPct(displayPnlPct)})` : ""}
-            </span>
-            <span className="text-[var(--label-tertiary)] text-[12px] font-normal">
-              {scrubPoint ? formatDate(scrubPoint.date) : range === "ALL" ? "Histórico" : range}
-            </span>
+            <div className="mt-1.5 flex items-center gap-2 text-[14px] font-medium tabular-nums">
+              <span className={isPositive ? "text-[var(--pos)]" : "text-[var(--neg)]"}>
+                {isPositive ? "+" : ""}
+                {formatEur(displayPnl, hideAmounts)}
+                {displayPnlPct !== null ? ` (${formatPct(displayPnlPct)})` : ""}
+              </span>
+              <span className="text-[var(--label-tertiary)] text-[12px] font-normal">
+                {scrubPoint ? formatDate(scrubPoint.date) : range}
+              </span>
+            </div>
           </div>
 
-          {/* Minimalist Legend synced live with chart scrubbing */}
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[var(--label-secondary)] tabular-nums">
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className="inline-block w-3.5 h-[2.5px] rounded-full"
-                style={{ backgroundColor: strokeColor }}
-              />
-              <span>Valor</span>
-              <strong className="font-semibold text-[var(--label-primary)]">
-                {formatEur(displayValue, hideAmounts)}
-              </strong>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className="inline-block w-3.5 border-t-[2px] border-dashed"
-                style={{ borderColor: investedStroke }}
-              />
-              <span>Aportado</span>
-              <strong className="font-semibold text-[var(--label-primary)]">
-                {formatEur(displayInvested, hideAmounts)}
-              </strong>
-            </span>
+          {/* Line / Candlestick Toggle */}
+          <div className="inline-flex p-0.5 rounded-full bg-[var(--bg-chip)] shrink-0 mt-1">
+            <button
+              onClick={() => {
+                setChartType("line");
+                setScrubPoint(null);
+              }}
+              aria-label="Gráfico de línea"
+              title="Línea"
+              className={`p-1.5 rounded-full transition cursor-pointer ${
+                chartType === "line"
+                  ? "bg-[var(--bg-surface)] text-[var(--label-primary)] shadow-xs"
+                  : "text-[var(--label-secondary)]"
+              }`}
+            >
+              <TrendingUp className="h-4 w-4" />
+            </button>
+            <button
+              onClick={() => {
+                setChartType("candle");
+                setScrubPoint(null);
+              }}
+              aria-label="Gráfico de velas japonesas"
+              title="Velas japonesas"
+              className={`p-1.5 rounded-full transition cursor-pointer ${
+                chartType === "candle"
+                  ? "bg-[var(--bg-surface)] text-[var(--label-primary)] shadow-xs"
+                  : "text-[var(--label-secondary)]"
+              }`}
+            >
+              <CandleIcon className="h-4 w-4" />
+            </button>
           </div>
         </div>
 
-        {/* Full-bleed clean chart without noisy axes or box grid */}
+        {/* Minimalist Legend synced live with chart scrubbing */}
+        <div className="mt-3 px-0.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[var(--label-secondary)] tabular-nums">
+          {chartType === "candle" && scrubPoint?.open !== undefined ? (
+            <>
+              <span>Ap <strong className="text-[var(--label-primary)]">{formatEur(scrubPoint.open, hideAmounts)}</strong></span>
+              <span>Máx <strong className="text-[var(--pos)]">{formatEur(scrubPoint.high, hideAmounts)}</strong></span>
+              <span>Mín <strong className="text-[var(--neg)]">{formatEur(scrubPoint.low, hideAmounts)}</strong></span>
+              <span>Cierre <strong className="text-[var(--label-primary)]">{formatEur(scrubPoint.valor, hideAmounts)}</strong></span>
+            </>
+          ) : (
+            <>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="inline-block w-3.5 h-[2.5px] rounded-full"
+                  style={{ backgroundColor: strokeColor }}
+                />
+                <span>Valor</span>
+                <strong className="font-semibold text-[var(--label-primary)]">
+                  {formatEur(displayValue, hideAmounts)}
+                </strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="inline-block w-3.5 border-t-[2px] border-dashed"
+                  style={{ borderColor: investedStroke }}
+                />
+                <span>Aportado</span>
+                <strong className="font-semibold text-[var(--label-primary)]">
+                  {formatEur(displayInvested, hideAmounts)}
+                </strong>
+              </span>
+            </>
+          )}
+        </div>
+
+        {/* Chart Area (Line or Candlesticks) */}
         <div
-          className="mt-3 -mx-4 sm:mx-0 h-[190px] sm:h-[220px] select-none"
+          className="mt-3 -mx-4 sm:mx-0 h-[195px] sm:h-[225px] select-none"
           onMouseLeave={() => setScrubPoint(null)}
           onTouchEnd={() => setScrubPoint(null)}
         >
           {chartData.length < 2 ? (
             <div className="h-full mx-4 sm:mx-0 rounded-2xl bg-[var(--bg-surface)] flex items-center justify-center text-[13px] text-[var(--label-tertiary)]">
               Sin suficiente histórico para la selección actual
+            </div>
+          ) : chartType === "candle" ? (
+            <div className="px-4 sm:px-0 h-full">
+              <CandlestickChart
+                data={candleData}
+                height={195}
+                dark={resolvedDark}
+                onScrub={(c) =>
+                  setScrubPoint(
+                    c
+                      ? {
+                          date: c.date,
+                          valor: c.close,
+                          invertido: c.invested ?? currentInv,
+                          open: c.open,
+                          high: c.high,
+                          low: c.low,
+                        }
+                      : null
+                  )
+                }
+              />
             </div>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
@@ -256,27 +341,27 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           )}
         </div>
 
-        {/* Clean Minimal Timeframe Strip */}
-        <div className="mt-3 flex items-center justify-between sm:justify-start sm:gap-2 pb-3 ios-hairline-b">
-          {["1M", "3M", "YTD", "1A", "ALL"].map((rk) => {
+        {/* Clean Minimal Timeframe Strip including MAX */}
+        <div className="mt-3 flex items-center justify-between sm:justify-start sm:gap-1.5 pb-3 ios-hairline-b">
+          {["1M", "3M", "YTD", "1A", "3A", "MAX"].map((rk) => {
             const active = range === rk;
             return (
               <button
                 key={rk}
                 onClick={() => setRange(rk)}
-                className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition cursor-pointer ${
+                className={`px-3 py-1.5 rounded-full text-[12px] font-semibold transition cursor-pointer ${
                   active
                     ? "bg-[var(--btn-solid-bg)] text-[var(--btn-solid-fg)]"
                     : "text-[var(--label-secondary)] hover:text-[var(--label-primary)]"
                 }`}
               >
-                {rk === "ALL" ? "Todo" : rk}
+                {rk}
               </button>
             );
           })}
         </div>
 
-        {/* Multi-Select Accumulative Asset Filter Chips */}
+        {/* Multi-Select Accumulative Asset Filter Chips (zero scrollbar!) */}
         {summary.holdings.length > 1 && (
           <div className="mt-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap pb-0.5 -mx-4 px-4 sm:mx-0 sm:px-0">
             <button
@@ -311,7 +396,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         )}
       </section>
 
-      {/* === COMPACT KEY METRICS (4 tight Apple Wallet stat cells) === */}
+      {/* === COMPACT KEY METRICS === */}
       <section className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         <div className="ios-group px-4 py-3">
           <div className="text-[11px] font-medium text-[var(--label-tertiary)]">Aportado</div>
@@ -440,7 +525,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <h2 className="text-[13px] font-semibold text-[var(--label-secondary)] uppercase tracking-wider">
             Posiciones ({summary.holdings.length})
           </h2>
-          <span className="text-[11px] text-[var(--label-tertiary)]">Toca para lotes FIFO</span>
+          <span className="text-[11px] text-[var(--label-tertiary)]">Toca para cotización y FIFO</span>
         </div>
 
         {summary.holdings.length === 0 ? (
