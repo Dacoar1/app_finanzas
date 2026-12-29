@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { AlertTriangle, ChevronRight, Plus, RefreshCw, Sliders, Trash2, X } from "lucide-react";
 import { apiFetch } from "../api/client";
+import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
 import type { Asset, AssetClassType, QuoteProviderType } from "../types";
 import { ASSET_CLASS_LABELS, formatEur } from "../utils/format";
 
@@ -24,6 +25,8 @@ export const AssetsPage: React.FC<AssetsPageProps> = ({ assets, onChanged }) => 
   const [saving, setSaving] = useState(false);
   const [refreshingId, setRefreshingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useBodyScrollLock(sheetMode !== "closed");
 
   const openCreate = () => {
     setTargetAsset(null);
@@ -206,7 +209,7 @@ export const AssetsPage: React.FC<AssetsPageProps> = ({ assets, onChanged }) => 
               </button>
             </div>
 
-            <form onSubmit={handleSaveAsset} className="p-5 space-y-4 overflow-y-auto safe-bottom">
+            <form onSubmit={handleSaveAsset} className="p-5 space-y-4 overflow-y-auto overscroll-contain safe-bottom">
               {/* Quick actions strip when editing */}
               {sheetMode === "edit" && targetAsset && (
                 <div className="flex items-center gap-2">

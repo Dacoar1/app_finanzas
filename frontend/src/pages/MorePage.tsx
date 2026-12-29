@@ -3,6 +3,7 @@ import { Bell, Download, KeyRound, LogOut, Play, Plus, Trash2, X } from "lucide-
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useTheme, type ThemeMode } from "../context/ThemeContext";
+import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
 import type { Asset, PlatformType, Template } from "../types";
 import { formatEur, PLATFORM_LABELS } from "../utils/format";
 
@@ -38,6 +39,8 @@ export const MorePage: React.FC<MorePageProps> = ({
   const [newPwd, setNewPwd] = useState("");
   const [pwdMsg, setPwdMsg] = useState<string | null>(null);
   const [pwdErr, setPwdErr] = useState<string | null>(null);
+
+  useBodyScrollLock(tplOpen || pwdOpen);
 
   const handleCreateTemplate = async (e: React.FormEvent) => {
     e.preventDefault();

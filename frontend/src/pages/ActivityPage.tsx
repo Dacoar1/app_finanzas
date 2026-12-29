@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "../api/client";
 import { usePrivacy } from "../context/PrivacyContext";
+import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
 import type { Asset, PendingEmail, PlatformType, Transaction, TxType } from "../types";
 import { formatDate, formatEur, formatQty, PLATFORM_LABELS, TX_TYPE_LABELS } from "../utils/format";
 
@@ -67,6 +68,8 @@ export const ActivityPage: React.FC<ActivityPageProps> = ({
   const [pPrice, setPPrice] = useState<string>("");
   const [pNet, setPNet] = useState<string>("");
   const [pError, setPError] = useState<string | null>(null);
+
+  useBodyScrollLock(Boolean(selectedPending));
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -441,7 +444,7 @@ export const ActivityPage: React.FC<ActivityPageProps> = ({
                   </button>
                 </div>
 
-                <form onSubmit={handleApprove} className="p-5 space-y-3.5 overflow-y-auto safe-bottom">
+                <form onSubmit={handleApprove} className="p-5 space-y-3.5 overflow-y-auto overscroll-contain safe-bottom">
                   <pre className="text-[11px] text-[var(--label-secondary)] bg-[var(--bg-input)] rounded-xl p-3 max-h-40 overflow-auto whitespace-pre-wrap">
                     {selectedPending.raw_body_text}
                   </pre>

@@ -23,10 +23,10 @@ TTL_SECONDS_BY_CLASS = {
 }
 
 STALE_HOURS_BY_CLASS = {
-    "crypto": 1.0,
-    "stock": 24.0,
-    "etf": 24.0,
-    "fund": 96.0,  # Funds often publish NAV at T+1/T+2 + weekends
+    "crypto": 24.0,
+    "stock": 48.0,
+    "etf": 48.0,
+    "fund": 120.0,  # Funds often publish NAV at T+1/T+2 + weekends/holidays
 }
 
 

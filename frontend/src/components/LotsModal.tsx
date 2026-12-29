@@ -5,6 +5,7 @@ import { apiFetch } from "../api/client";
 import { CandlestickChart, type CandleDatum } from "./CandlestickChart";
 import { usePrivacy } from "../context/PrivacyContext";
 import { useTheme } from "../context/ThemeContext";
+import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
 import type { AssetLotsDetail, AssetPriceHistory } from "../types";
 import { formatDate, formatEur, formatPct, formatQty, PLATFORM_LABELS, toNum } from "../utils/format";
 
@@ -29,6 +30,8 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
   } | null>(null);
   const [loadingLots, setLoadingLots] = useState(false);
   const [loadingChart, setLoadingChart] = useState(false);
+
+  useBodyScrollLock(Boolean(assetId));
 
   useEffect(() => {
     if (!assetId) return;
@@ -132,7 +135,7 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
           </button>
         </div>
 
-        <div className="p-5 space-y-6 overflow-y-auto safe-bottom">
+        <div className="p-5 space-y-6 overflow-y-auto overscroll-contain safe-bottom">
           {/* === STANDALONE ASSET MARKET PRICE EVOLUTION (LINE OR CANDLESTICKS) === */}
           <section className="space-y-3">
             <div className="flex items-start justify-between gap-3">

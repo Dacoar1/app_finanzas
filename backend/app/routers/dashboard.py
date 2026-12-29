@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.auth.security import get_current_user
+from app.config import Settings, get_settings
 from app.db import get_db
 from app.engine.fifo import LedgerTx, run_fifo_engine
 from app.engine.history import build_portfolio_history
@@ -45,12 +46,16 @@ def _load_active_ledger(db: Session) -> list[LedgerTx]:
 
 @router.get("/summary", response_model=DashboardSummaryOut)
 async def dashboard_summary(
-    refresh: bool = Query(default=False),
+    refresh: bool = Query(default=True),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
     _user: User = Depends(get_current_user),
 ) -> DashboardSummaryOut:
-    if refresh:
-        await refresh_all_quotes(db, force=False)
+    if refresh and settings.app_env != "test":
+        try:
+            await refresh_all_quotes(db, force=False)
+        except Exception:
+            pass
 
     ledger = _load_active_ledger(db)
     fifo = run_fifo_engine(ledger)

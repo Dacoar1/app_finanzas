@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { apiFetch } from "../api/client";
+import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
 import type { Asset, PlatformType, Template, Transaction, TxType } from "../types";
 
 interface TransactionModalProps {
@@ -45,6 +46,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [selectedTemplateId, setSelectedTemplateId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open) return;
@@ -201,7 +204,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto safe-bottom">
+        <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto overscroll-contain safe-bottom">
           {!editingTx && templates.length > 0 && (
             <div>
               <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--label-tertiary)] mb-2">
