@@ -7,6 +7,10 @@ export interface CandleDatum {
   low: number;
   close: number;
   invested?: number;
+  buyCount?: number;
+  sellCount?: number;
+  buyAmount?: number;
+  sellAmount?: number;
 }
 
 interface CandlestickChartProps {
@@ -56,9 +60,17 @@ function aggregateCandles(raw: CandleDatum[], maxCandles: number): CandleDatum[]
     const close = slice[slice.length - 1].close;
     let high = Math.max(open, close);
     let low = Math.min(open, close);
+    let buyCount = 0;
+    let sellCount = 0;
+    let buyAmount = 0;
+    let sellAmount = 0;
     for (const s of slice) {
       if (s.high > high) high = s.high;
       if (s.low < low) low = s.low;
+      buyCount += s.buyCount ?? 0;
+      sellCount += s.sellCount ?? 0;
+      buyAmount += s.buyAmount ?? 0;
+      sellAmount += s.sellAmount ?? 0;
     }
     const invested = slice[slice.length - 1].invested;
     out.push({
@@ -68,6 +80,10 @@ function aggregateCandles(raw: CandleDatum[], maxCandles: number): CandleDatum[]
       low,
       close,
       invested,
+      buyCount,
+      sellCount,
+      buyAmount,
+      sellAmount,
     });
   }
   return out;
@@ -229,6 +245,11 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
           const bodyH = Math.max(1.8, Math.abs(yClose - yOpen));
           const dimmed = activeIdx !== null && activeIdx !== idx;
 
+          const hasBuy = (c.buyCount ?? 0) > 0;
+          const hasSell = (c.sellCount ?? 0) > 0;
+          const markerBuyY = Math.min(resolvedHeight - 10, yLow + 12);
+          const markerSellY = Math.max(10, yHigh - 12);
+
           return (
             <g key={c.date + idx} opacity={dimmed ? 0.55 : 1}>
               <line x1={cx} x2={cx} y1={yHigh} y2={yLow} stroke={color} strokeWidth={1.25} />
@@ -240,6 +261,50 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
                 rx={1.2}
                 fill={color}
               />
+              {hasBuy && (
+                <g>
+                  <circle
+                    cx={cx}
+                    cy={markerBuyY}
+                    r={6}
+                    fill={bullColor}
+                    stroke={dark ? "#000000" : "#F2F2F7"}
+                    strokeWidth={1.2}
+                  />
+                  <text
+                    x={cx}
+                    y={markerBuyY + 3.2}
+                    textAnchor="middle"
+                    fontSize="9.5"
+                    fontWeight="700"
+                    fill="#FFFFFF"
+                  >
+                    +
+                  </text>
+                </g>
+              )}
+              {hasSell && (
+                <g>
+                  <circle
+                    cx={cx}
+                    cy={markerSellY}
+                    r={6}
+                    fill={bearColor}
+                    stroke={dark ? "#000000" : "#F2F2F7"}
+                    strokeWidth={1.2}
+                  />
+                  <text
+                    x={cx}
+                    y={markerSellY + 3}
+                    textAnchor="middle"
+                    fontSize="10"
+                    fontWeight="700"
+                    fill="#FFFFFF"
+                  >
+                    −
+                  </text>
+                </g>
+              )}
             </g>
           );
         })}

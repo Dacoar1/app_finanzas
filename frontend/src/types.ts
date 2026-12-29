@@ -150,6 +150,10 @@ export interface HistoryPoint {
   date: string;
   portfolio_value_eur: string;
   invested_capital_eur: string;
+  buy_count?: number;
+  sell_count?: number;
+  buy_amount_eur?: string;
+  sell_amount_eur?: string;
 }
 
 export interface OpenLot {

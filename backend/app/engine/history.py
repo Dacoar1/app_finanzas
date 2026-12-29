@@ -122,20 +122,52 @@ def build_portfolio_history(
 
     ledger_txs = [_tx_to_ledger(t) for t in txs]
 
-    # Sample dates: daily for <= 400 days, every 3 days if very long multi-year range
+    # Collect buy/sell event markers per date for the selected assets (filtered_txs)
+    events_by_date: dict[date, dict[str, int | Decimal]] = defaultdict(
+        lambda: {
+            "buy_count": 0,
+            "sell_count": 0,
+            "buy_amount_eur": ZERO,
+            "sell_amount_eur": ZERO,
+        }
+    )
+    event_dates_in_range: set[date] = set()
+    for tx in filtered_txs:
+        td = tx.trade_date.date()
+        if td < start_d or td > today:
+            continue
+        if tx.tx_type in ("buy", "initial_position", "reward"):
+            events_by_date[td]["buy_count"] = int(events_by_date[td]["buy_count"]) + 1
+            amt = tx.net_amount_eur if tx.net_amount_eur > ZERO else (tx.market_value_ref_eur or ZERO)
+            events_by_date[td]["buy_amount_eur"] = Decimal(events_by_date[td]["buy_amount_eur"]) + amt
+            event_dates_in_range.add(td)
+        elif tx.tx_type == "sell":
+            events_by_date[td]["sell_count"] = int(events_by_date[td]["sell_count"]) + 1
+            events_by_date[td]["sell_amount_eur"] = Decimal(events_by_date[td]["sell_amount_eur"]) + tx.net_amount_eur
+            event_dates_in_range.add(td)
+
+    # Sample dates: daily for <= 400 days, sampled + all exact buy/sell dates for multi-year ranges
     total_days = (today - start_d).days
     step = 1 if total_days <= 400 else max(1, total_days // 365)
 
-    sample_dates: list[date] = []
+    sample_set: set[date] = set(event_dates_in_range)
     cur = start_d
     while cur <= today:
-        sample_dates.append(cur)
+        sample_set.add(cur)
         cur += timedelta(days=step)
-    if sample_dates[-1] != today:
-        sample_dates.append(today)
+    sample_set.add(today)
+    sample_dates = sorted(sample_set)
 
     points: list[dict] = []
     for d in sample_dates:
+        ev = events_by_date.get(d)
+        ev_fields = {
+            "buy_count": int(ev["buy_count"]) if ev else 0,
+            "sell_count": int(ev["sell_count"]) if ev else 0,
+            "buy_amount_eur": Decimal(ev["buy_amount_eur"]) if ev else ZERO,
+            "sell_amount_eur": Decimal(ev["sell_amount_eur"]) if ev else ZERO,
+        }
+
         # Use stored daily snapshot if available and not today (today uses live value)
         if d != today and d in snapshots:
             snap = snapshots[d]
@@ -144,6 +176,7 @@ def build_portfolio_history(
                     "date": d,
                     "portfolio_value_eur": snap.total_value_eur,
                     "invested_capital_eur": snap.total_invested_eur,
+                    **ev_fields,
                 }
             )
             continue
@@ -174,6 +207,7 @@ def build_portfolio_history(
                 "date": d,
                 "portfolio_value_eur": val_total,
                 "invested_capital_eur": inv_total,
+                **ev_fields,
             }
         )
 

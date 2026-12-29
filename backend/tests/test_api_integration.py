@@ -181,6 +181,7 @@ def test_full_end_to_end_ledger_ingest_override_tombstone_and_export(client, tes
     hist_all = client.get("/api/dashboard/history?range=ALL")
     assert hist_all.status_code == 200
     assert len(hist_all.json()) >= 1
+    assert sum(p["buy_count"] for p in hist_all.json()) >= 2
     first_asset_id = sdata["holdings"][0]["asset_id"]
     hist_one = client.get(f"/api/dashboard/history?range=ALL&asset_ids={first_asset_id}")
     assert hist_one.status_code == 200

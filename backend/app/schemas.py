@@ -337,6 +337,10 @@ class HistoryPointOut(BaseModel):
     date: date
     portfolio_value_eur: Decimal
     invested_capital_eur: Decimal
+    buy_count: int = 0
+    sell_count: int = 0
+    buy_amount_eur: Decimal = Decimal("0")
+    sell_amount_eur: Decimal = Decimal("0")
 
 
 class AssetLotsDetailOut(BaseModel):
