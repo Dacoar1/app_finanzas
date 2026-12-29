@@ -169,7 +169,9 @@ async def refresh_all_quotes(db: Session, force: bool = False, only_funds: bool 
 async def sync_asset_history(db: Session, asset: Asset, start_date: date, end_date: date | None = None) -> int:
     """Downloads missing daily historical prices into price_history for chart reconstruction."""
     end_d = end_date or date.today()
-    if asset.quote_provider == "manual" or not asset.quote_symbol:
+    if asset.quote_provider == "manual":
+        return 0
+    if not asset.quote_symbol and not asset.isin:
         return 0
 
     async with httpx.AsyncClient() as client:
@@ -181,6 +183,7 @@ async def sync_asset_history(db: Session, asset: Asset, start_date: date, end_da
             start_date=start_date,
             end_date=end_d,
             client=client,
+            isin=asset.isin,
         )
 
     if not points:

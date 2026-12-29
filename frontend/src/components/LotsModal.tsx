@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { Area, AreaChart, ReferenceLine, ResponsiveContainer, Tooltip, YAxis } from "recharts";
 import { apiFetch } from "../api/client";
 import { usePrivacy } from "../context/PrivacyContext";
-import type { AssetLotsDetail } from "../types";
-import { formatDate, formatEur, formatQty, PLATFORM_LABELS, toNum } from "../utils/format";
+import { useTheme } from "../context/ThemeContext";
+import type { AssetLotsDetail, AssetPriceHistory } from "../types";
+import { formatDate, formatEur, formatPct, formatQty, PLATFORM_LABELS, toNum } from "../utils/format";
 
 interface LotsModalProps {
   assetId: number | null;
@@ -12,19 +14,75 @@ interface LotsModalProps {
 
 export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
   const { hideAmounts } = usePrivacy();
+  const { resolvedDark } = useTheme();
   const [detail, setDetail] = useState<AssetLotsDetail | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [priceHist, setPriceHist] = useState<AssetPriceHistory | null>(null);
+  const [range, setRange] = useState<string>("1A");
+  const [scrub, setScrub] = useState<{ date: string; price: number } | null>(null);
+  const [loadingLots, setLoadingLots] = useState(false);
+  const [loadingChart, setLoadingChart] = useState(false);
 
   useEffect(() => {
     if (!assetId) return;
-    setLoading(true);
+    setLoadingLots(true);
+    setRange("1A");
+    setScrub(null);
     apiFetch<AssetLotsDetail>(`/api/dashboard/lots/${assetId}`)
       .then(setDetail)
       .catch(() => setDetail(null))
-      .finally(() => setLoading(false));
+      .finally(() => setLoadingLots(false));
   }, [assetId]);
 
+  useEffect(() => {
+    if (!assetId) return;
+    setLoadingChart(true);
+    setScrub(null);
+    apiFetch<AssetPriceHistory>(`/api/assets/${assetId}/price-history?range=${range}`)
+      .then(setPriceHist)
+      .catch(() => setPriceHist(null))
+      .finally(() => setLoadingChart(false));
+  }, [assetId, range]);
+
   if (!assetId) return null;
+
+  const chartData = (priceHist?.points ?? []).map((p) => ({
+    date: p.date,
+    price: Number(toNum(p.price_eur).toFixed(4)),
+  }));
+
+  // Compute user's average purchase price across open lots (optional subtle reference line)
+  const totalOpenQty = (detail?.open_lots ?? []).reduce((a, l) => a + toNum(l.quantity), 0);
+  const totalOpenCost = (detail?.open_lots ?? []).reduce((a, l) => a + toNum(l.cost_eur), 0);
+  const avgBuyPrice = totalOpenQty > 0 && totalOpenCost > 0 ? totalOpenCost / totalOpenQty : null;
+
+  const firstPrice = chartData.length >= 2 ? chartData[0].price : null;
+  const displayPrice = scrub
+    ? scrub.price
+    : priceHist?.current_price_eur
+    ? toNum(priceHist.current_price_eur)
+    : null;
+  const displayDelta =
+    scrub && firstPrice !== null
+      ? scrub.price - firstPrice
+      : priceHist?.change_eur !== null && priceHist?.change_eur !== undefined
+      ? toNum(priceHist.change_eur)
+      : null;
+  const displayDeltaPct =
+    scrub && firstPrice && firstPrice > 0
+      ? ((scrub.price - firstPrice) / firstPrice) * 100
+      : priceHist?.change_pct !== null && priceHist?.change_pct !== undefined
+      ? toNum(priceHist.change_pct)
+      : null;
+
+  const isPositive = displayDelta === null ? true : displayDelta >= 0;
+  const strokeColor = isPositive
+    ? resolvedDark
+      ? "#30D158"
+      : "#248A3D"
+    : resolvedDark
+    ? "#FF453A"
+    : "#D70015";
+  const avgLineColor = resolvedDark ? "rgba(235, 235, 245, 0.4)" : "rgba(60, 60, 67, 0.35)";
 
   return (
     <div
@@ -33,7 +91,7 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-xl ios-sheet rounded-t-[28px] sm:rounded-[24px] overflow-hidden max-h-[86vh] flex flex-col"
+        className="w-full sm:max-w-xl ios-sheet rounded-t-[28px] sm:rounded-[24px] overflow-hidden max-h-[90vh] flex flex-col"
       >
         <div className="sm:hidden flex justify-center pt-2.5 pb-1">
           <div className="w-9 h-1 rounded-full bg-[var(--label-tertiary)]/50" />
@@ -42,11 +100,11 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
         <div className="flex items-center justify-between px-5 py-3.5 ios-hairline-b">
           <div className="min-w-0 pr-3">
             <h2 className="text-[16px] font-semibold text-[var(--label-primary)] truncate">
-              {detail?.asset_name ?? "Lotes FIFO"}
+              {detail?.asset_name ?? priceHist?.asset_name ?? "Detalle del activo"}
             </h2>
-            <p className="text-[12px] text-[var(--label-secondary)]">
-              Desglose fiscal FIFO y fechas originales
-            </p>
+            {priceHist?.isin && (
+              <p className="text-[11px] text-[var(--label-tertiary)] font-mono mt-0.5">{priceHist.isin}</p>
+            )}
           </div>
           <button
             onClick={onClose}
@@ -56,16 +114,149 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
           </button>
         </div>
 
-        <div className="p-5 space-y-5 overflow-y-auto safe-bottom">
-          {loading ? (
-            <div className="text-[13px] text-[var(--label-secondary)] py-10 text-center">Cargando lotes...</div>
+        <div className="p-5 space-y-6 overflow-y-auto safe-bottom">
+          {/* === STANDALONE ASSET MARKET PRICE EVOLUTION (Apple Stocks / Trade Republic) === */}
+          <section className="space-y-3">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
+                Cotización del activo
+              </div>
+              <div className="mt-1 flex items-baseline gap-2.5 flex-wrap">
+                <div className="text-[30px] font-bold tracking-[-0.03em] leading-none tabular-nums text-[var(--label-primary)]">
+                  {displayPrice !== null ? formatEur(displayPrice, false) : "—"}
+                </div>
+                {displayDelta !== null && (
+                  <span
+                    className={`text-[13px] font-semibold tabular-nums ${
+                      isPositive ? "text-[var(--pos)]" : "text-[var(--neg)]"
+                    }`}
+                  >
+                    {isPositive ? "+" : ""}
+                    {formatEur(displayDelta, false)}
+                    {displayDeltaPct !== null ? ` (${formatPct(displayDeltaPct)})` : ""}
+                  </span>
+                )}
+                <span className="text-[12px] text-[var(--label-tertiary)]">
+                  {scrub ? formatDate(scrub.date) : range}
+                </span>
+              </div>
+
+              {/* Subtle Legend + Period Low/High */}
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--label-secondary)] tabular-nums">
+                <div className="flex items-center gap-3">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className="inline-block w-3 h-[2px] rounded-full"
+                      style={{ backgroundColor: strokeColor }}
+                    />
+                    Precio mercado
+                  </span>
+                  {avgBuyPrice !== null && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        className="inline-block w-3 border-t-[1.5px] border-dashed"
+                        style={{ borderColor: avgLineColor }}
+                      />
+                      Precio medio ({formatEur(avgBuyPrice, false)})
+                    </span>
+                  )}
+                </div>
+                {priceHist?.period_low_eur && priceHist?.period_high_eur && (
+                  <span className="text-[var(--label-tertiary)]">
+                    Mín {formatEur(priceHist.period_low_eur, false)} · Máx{" "}
+                    {formatEur(priceHist.period_high_eur, false)}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div
+              className="h-[160px] w-full select-none -mx-1"
+              onMouseLeave={() => setScrub(null)}
+              onTouchEnd={() => setScrub(null)}
+            >
+              {loadingChart ? (
+                <div className="h-full rounded-2xl bg-[var(--bg-surface)] flex items-center justify-center text-[12px] text-[var(--label-tertiary)]">
+                  Descargando cotización histórica...
+                </div>
+              ) : chartData.length < 2 ? (
+                <div className="h-full rounded-2xl bg-[var(--bg-surface)] flex items-center justify-center text-[12px] text-[var(--label-tertiary)]">
+                  Sin serie histórica disponible para este activo
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart
+                    data={chartData}
+                    margin={{ top: 6, right: 4, left: 4, bottom: 4 }}
+                    onMouseMove={(state) => {
+                      const p = state?.activePayload?.[0]?.payload;
+                      if (p) setScrub(p);
+                    }}
+                  >
+                    <defs>
+                      <linearGradient id="assetQuoteGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={strokeColor} stopOpacity={resolvedDark ? 0.24 : 0.16} />
+                        <stop offset="100%" stopColor={strokeColor} stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <YAxis domain={["auto", "auto"]} hide />
+                    <Tooltip
+                      cursor={{
+                        stroke: resolvedDark ? "rgba(255,255,255,0.25)" : "rgba(0,0,0,0.2)",
+                        strokeWidth: 1,
+                        strokeDasharray: "3 3",
+                      }}
+                      content={() => null}
+                    />
+                    {avgBuyPrice !== null && (
+                      <ReferenceLine
+                        y={avgBuyPrice}
+                        stroke={avgLineColor}
+                        strokeDasharray="4 4"
+                        strokeWidth={1.25}
+                      />
+                    )}
+                    <Area
+                      type="monotone"
+                      dataKey="price"
+                      stroke={strokeColor}
+                      strokeWidth={2}
+                      fill="url(#assetQuoteGrad)"
+                      isAnimationActive={false}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              )}
+            </div>
+
+            {/* Range Selector */}
+            <div className="flex items-center justify-between sm:justify-start sm:gap-1.5 ios-hairline-b pb-3">
+              {["1M", "3M", "YTD", "1A", "3A"].map((rk) => (
+                <button
+                  key={rk}
+                  onClick={() => setRange(rk)}
+                  className={`px-3 py-1 rounded-full text-[12px] font-semibold transition cursor-pointer ${
+                    range === rk
+                      ? "bg-[var(--btn-solid-bg)] text-[var(--btn-solid-fg)]"
+                      : "text-[var(--label-secondary)] hover:text-[var(--label-primary)]"
+                  }`}
+                >
+                  {rk}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* === USER CONTRIBUTIONS / FIFO LOTS === */}
+          {loadingLots ? (
+            <div className="text-[13px] text-[var(--label-secondary)] py-6 text-center">Cargando lotes FIFO...</div>
           ) : !detail ? (
-            <div className="text-[13px] text-[var(--neg)] py-10 text-center">No se pudieron cargar los lotes.</div>
+            <div className="text-[13px] text-[var(--neg)] py-6 text-center">No se pudieron cargar los lotes.</div>
           ) : (
             <>
               <div>
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)] mb-2 px-1">
-                  Lotes abiertos ({detail.open_lots.length})
+                  Tus aportaciones · Lotes FIFO ({detail.open_lots.length})
                 </div>
                 {detail.open_lots.length === 0 ? (
                   <p className="text-[13px] text-[var(--label-secondary)] px-1">Sin participaciones abiertas.</p>

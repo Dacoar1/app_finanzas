@@ -179,3 +179,22 @@ export interface AssetLotsDetail {
   open_lots: OpenLot[];
   realized_events: RealizedEvent[];
 }
+
+export interface PricePoint {
+  date: string;
+  price_eur: string;
+}
+
+export interface AssetPriceHistory {
+  asset_id: number;
+  asset_name: string;
+  isin: string | null;
+  asset_class: string;
+  current_price_eur: string | null;
+  price_source: string;
+  change_eur: string | null;
+  change_pct: string | null;
+  period_high_eur: string | null;
+  period_low_eur: string | null;
+  points: PricePoint[];
+}

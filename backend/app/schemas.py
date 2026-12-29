@@ -346,6 +346,25 @@ class AssetLotsDetailOut(BaseModel):
     realized_events: list[RealizedEventOut]
 
 
+class PricePointOut(BaseModel):
+    date: date
+    price_eur: Decimal
+
+
+class AssetPriceHistoryOut(BaseModel):
+    asset_id: int
+    asset_name: str
+    isin: str | None
+    asset_class: str
+    current_price_eur: Decimal | None
+    price_source: str
+    change_eur: Decimal | None
+    change_pct: Decimal | None
+    period_high_eur: Decimal | None
+    period_low_eur: Decimal | None
+    points: list[PricePointOut]
+
+
 class GenericMessage(BaseModel):
     message: str
     extra: dict[str, Any] | None = None

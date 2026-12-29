@@ -229,6 +229,37 @@ async def fetch_fund_nav_eur(
     return None
 
 
+async def resolve_yahoo_symbol_for_isin(isin: str, client: httpx.AsyncClient) -> str | None:
+    """Resolves a mutual fund / ETF ISIN to its Yahoo Finance chart symbol (e.g. IE000ZYRH0Q7 -> 0P0001XF40.F)."""
+    code = (isin or "").strip().upper()
+    if not code:
+        return None
+    try:
+        resp = await client.get(
+            "https://query1.finance.yahoo.com/v1/finance/search",
+            params={"q": code},
+            headers=DEFAULT_HEADERS,
+            timeout=10.0,
+        )
+        if resp.status_code != 200:
+            return None
+        quotes = resp.json().get("quotes") or []
+        if not quotes:
+            return None
+        # Prefer European exchange suffixes (.F, .DE, .EU, .MI, .AS, .MC, .PA) or MUTUALFUND
+        for q in quotes:
+            sym = q.get("symbol") or ""
+            if any(sym.endswith(suf) for suf in (".F", ".DE", ".EU", ".MI", ".AS", ".MC", ".PA")):
+                return sym
+        for q in quotes:
+            if q.get("quoteType") == "MUTUALFUND" and q.get("symbol"):
+                return q["symbol"]
+        return quotes[0].get("symbol")
+    except Exception as exc:
+        logger.debug("Yahoo ISIN resolve failed for %s: %s", code, exc)
+        return None
+
+
 async def fetch_daily_history_eur(
     asset_class: str,
     quote_provider: str,
@@ -237,13 +268,14 @@ async def fetch_daily_history_eur(
     start_date: date,
     end_date: date,
     client: httpx.AsyncClient,
+    isin: str | None = None,
 ) -> list[tuple[date, Decimal]]:
-    """Fetches daily historical close prices in EUR for chart reconstruction."""
-    if not quote_symbol or start_date > end_date:
+    """Fetches daily historical close prices in EUR for chart reconstruction (crypto, stocks/ETFs, and ISIN funds)."""
+    if start_date > end_date:
         return []
 
     if asset_class == "crypto":
-        sym = quote_symbol.upper().strip()
+        sym = (quote_symbol or "BTC").upper().strip()
         pair = sym if sym.endswith("EUR") else f"{sym}EUR"
         start_ms = int(datetime(start_date.year, start_date.month, start_date.day, tzinfo=timezone.utc).timestamp() * 1000)
         end_ms = int(datetime(end_date.year, end_date.month, end_date.day, 23, 59, 59, tzinfo=timezone.utc).timestamp() * 1000)
@@ -265,12 +297,23 @@ async def fetch_daily_history_eur(
             logger.warning("Binance daily history failed for %s: %s", pair, exc)
         return []
 
-    if quote_provider == "yahoo":
+    # Resolve Yahoo Finance chart symbol for stocks, ETFs, and ISIN mutual funds
+    yahoo_sym = quote_symbol
+    if asset_class == "fund":
+        # If quote_symbol is an ISIN (no dot suffix), resolve it to Yahoo's fund ticker (e.g. 0P0001XF40.F)
+        if not yahoo_sym or "." not in yahoo_sym:
+            resolved = await resolve_yahoo_symbol_for_isin(isin or quote_symbol or "", client)
+            if resolved:
+                yahoo_sym = resolved
+    elif quote_provider != "yahoo":
+        yahoo_sym = None
+
+    if yahoo_sym:
         p1 = int(datetime(start_date.year, start_date.month, start_date.day, tzinfo=timezone.utc).timestamp())
         p2 = int((datetime(end_date.year, end_date.month, end_date.day, tzinfo=timezone.utc) + timedelta(days=1)).timestamp())
         try:
             resp = await client.get(
-                f"https://query1.finance.yahoo.com/v8/finance/chart/{quote_symbol}",
+                f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_sym}",
                 params={"interval": "1d", "period1": p1, "period2": p2},
                 headers=DEFAULT_HEADERS,
                 timeout=12.0,
@@ -293,7 +336,7 @@ async def fetch_daily_history_eur(
                     points.append((d, c_dec * fx))
             return points
         except Exception as exc:
-            logger.warning("Yahoo daily history failed for %s: %s", quote_symbol, exc)
+            logger.warning("Yahoo daily history failed for %s: %s", yahoo_sym, exc)
             return []
 
     return []

@@ -186,6 +186,12 @@ def test_full_end_to_end_ledger_ingest_override_tombstone_and_export(client, tes
     assert hist_one.status_code == 200
     assert len(hist_one.json()) >= 1
 
+    # Asset standalone price history endpoint (mock external sync offline)
+    with patch("app.routers.assets.sync_asset_history", new=AsyncMock(return_value=0)):
+        ph_res = client.get(f"/api/assets/{gold_id}/price-history?range=1A")
+    assert ph_res.status_code == 200
+    assert Decimal(ph_res.json()["current_price_eur"]) == Decimal("85.50")
+
     csv_res = client.get("/api/export/csv")
     assert csv_res.status_code == 200
     assert "IE000ZYRH0Q7" in csv_res.text
