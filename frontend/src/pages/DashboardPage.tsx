@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, Bell, CandlestickChart as CandleIcon, Check, ChevronRight, TrendingUp } from "lucide-react";
+import { AlertTriangle, Bell, CandlestickChart as CandleIcon, ChevronRight, TrendingUp } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip } from "recharts";
 import { apiFetch } from "../api/client";
 import { CandlestickChart, type CandleDatum } from "../components/CandlestickChart";
@@ -146,6 +146,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const realizedNum = toNum(summary.realized_pnl_eur);
   const xirrNum = summary.xirr_pct !== null ? toNum(summary.xirr_pct) : null;
   const allocItems = allocTab === "platform" ? summary.by_platform : summary.by_asset_class;
+  const allocMinRows = Math.max(summary.by_platform.length, summary.by_asset_class.length, 1);
+
+  const selectionCaption = isFiltered
+    ? selectedAssetIds.length === 1
+      ? activeHoldings[0]?.asset_name ?? "1 activo seleccionado"
+      : `${selectedAssetIds.length} activos acumulados`
+    : "Toda la cartera";
 
   return (
     <div className="space-y-6">
@@ -170,31 +177,28 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       {/* === HERO BALANCE + EDGE-TO-EDGE SCRUBBING CHART (LINE OR CANDLESTICKS) === */}
       <section className="pt-1">
         <div className="px-0.5 flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            {isFiltered && (
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)] mb-1">
-                {selectedAssetIds.length === 1
-                  ? activeHoldings[0]?.asset_name ?? "1 activo"
-                  : `${selectedAssetIds.length} activos acumulados`}
-              </div>
-            )}
-            <div className="text-[38px] sm:text-[44px] font-bold tracking-[-0.03em] leading-[1.08] tabular-nums text-[var(--label-primary)]">
+          <div className="min-w-0 flex-1">
+            {/* Fixed-height caption slot so toggling assets never shifts vertical layout */}
+            <div className="h-[18px] leading-[18px] text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)] truncate mb-1">
+              {selectionCaption}
+            </div>
+            <div className="h-[42px] sm:h-[48px] flex items-center text-[36px] sm:text-[44px] font-bold tracking-[-0.03em] leading-none tabular-nums text-[var(--label-primary)] whitespace-nowrap">
               {formatEur(displayValue, hideAmounts)}
             </div>
-            <div className="mt-1.5 flex items-center gap-2 text-[14px] font-medium tabular-nums">
+            <div className="mt-1.5 h-[22px] flex items-center gap-2 text-[14px] font-medium tabular-nums whitespace-nowrap overflow-hidden">
               <span className={isPositive ? "text-[var(--pos)]" : "text-[var(--neg)]"}>
                 {isPositive ? "+" : ""}
                 {formatEur(displayPnl, hideAmounts)}
                 {displayPnlPct !== null ? ` (${formatPct(displayPnlPct)})` : ""}
               </span>
-              <span className="text-[var(--label-tertiary)] text-[12px] font-normal">
+              <span className="text-[var(--label-tertiary)] text-[12px] font-normal shrink-0">
                 {scrubPoint ? formatDate(scrubPoint.date) : range}
               </span>
             </div>
           </div>
 
           {/* Line / Candlestick Toggle */}
-          <div className="inline-flex p-0.5 rounded-full bg-[var(--bg-chip)] shrink-0 mt-1">
+          <div className="inline-flex p-0.5 rounded-full bg-[var(--bg-chip)] shrink-0 mt-5">
             <button
               onClick={() => {
                 setChartType("line");
@@ -228,20 +232,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
         </div>
 
-        {/* Minimalist Legend synced live with chart scrubbing */}
-        <div className="mt-3 px-0.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[var(--label-secondary)] tabular-nums">
+        {/* Fixed-height single-line Legend synced live with chart scrubbing (0px shift) */}
+        <div className="mt-2.5 px-0.5 h-[22px] flex items-center gap-3 text-[11px] sm:text-[12px] text-[var(--label-secondary)] tabular-nums whitespace-nowrap overflow-hidden">
           {chartType === "candle" && scrubPoint?.open !== undefined ? (
             <>
-              <span>Ap <strong className="text-[var(--label-primary)]">{formatEur(scrubPoint.open, hideAmounts)}</strong></span>
-              <span>Máx <strong className="text-[var(--pos)]">{formatEur(scrubPoint.high, hideAmounts)}</strong></span>
-              <span>Mín <strong className="text-[var(--neg)]">{formatEur(scrubPoint.low, hideAmounts)}</strong></span>
-              <span>Cierre <strong className="text-[var(--label-primary)]">{formatEur(scrubPoint.valor, hideAmounts)}</strong></span>
+              <span>Ap <strong className="font-semibold text-[var(--label-primary)]">{formatEur(scrubPoint.open, hideAmounts)}</strong></span>
+              <span>Máx <strong className="font-semibold text-[var(--pos)]">{formatEur(scrubPoint.high, hideAmounts)}</strong></span>
+              <span>Mín <strong className="font-semibold text-[var(--neg)]">{formatEur(scrubPoint.low, hideAmounts)}</strong></span>
+              <span className="hidden sm:inline">Ci <strong className="font-semibold text-[var(--label-primary)]">{formatEur(scrubPoint.valor, hideAmounts)}</strong></span>
             </>
           ) : (
             <>
               <span className="inline-flex items-center gap-1.5">
                 <span
-                  className="inline-block w-3.5 h-[2.5px] rounded-full"
+                  className="inline-block w-3.5 h-[2.5px] rounded-full shrink-0"
                   style={{ backgroundColor: strokeColor }}
                 />
                 <span>Valor</span>
@@ -251,7 +255,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span
-                  className="inline-block w-3.5 border-t-[2px] border-dashed"
+                  className="inline-block w-3.5 border-t-[2px] border-dashed shrink-0"
                   style={{ borderColor: investedStroke }}
                 />
                 <span>Aportado</span>
@@ -263,7 +267,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           )}
         </div>
 
-        {/* Chart Area (Line or Candlesticks) */}
+        {/* Chart Area (Exact same fixed height for Line and Candlesticks) */}
         <div
           className="mt-3 -mx-4 sm:mx-0 h-[195px] sm:h-[225px] select-none"
           onMouseLeave={() => setScrubPoint(null)}
@@ -277,7 +281,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <div className="px-4 sm:px-0 h-full">
               <CandlestickChart
                 data={candleData}
-                height={195}
                 dark={resolvedDark}
                 onScrub={(c) =>
                   setScrubPoint(
@@ -361,15 +364,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           })}
         </div>
 
-        {/* Multi-Select Accumulative Asset Filter Chips (zero scrollbar!) */}
+        {/* Multi-Select Accumulative Asset Filter Chips (zero width shift, zero scrollbar) */}
         {summary.holdings.length > 1 && (
           <div className="mt-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap pb-0.5 -mx-4 px-4 sm:mx-0 sm:px-0">
             <button
               onClick={() => setSelectedAssetIds([])}
-              className={`px-3 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition cursor-pointer ${
+              className={`px-3 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 selectedAssetIds.length === 0
-                  ? "bg-[var(--btn-solid-bg)] text-[var(--btn-solid-fg)] font-semibold"
-                  : "bg-[var(--bg-chip)] text-[var(--label-secondary)]"
+                  ? "bg-[var(--btn-solid-bg)] text-[var(--btn-solid-fg)]"
+                  : "bg-[var(--bg-chip)] text-[var(--label-secondary)] hover:text-[var(--label-primary)]"
               }`}
             >
               Toda la cartera
@@ -381,14 +384,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 <button
                   key={h.asset_id}
                   onClick={() => toggleAsset(h.asset_id)}
-                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     selected
-                      ? "bg-[var(--btn-solid-bg)] text-[var(--btn-solid-fg)] font-semibold"
+                      ? "bg-[var(--btn-solid-bg)] text-[var(--btn-solid-fg)]"
                       : "bg-[var(--bg-chip)] text-[var(--label-secondary)] hover:text-[var(--label-primary)]"
                   }`}
                 >
-                  {selected && <Check className="h-3 w-3 stroke-[2.5]" />}
-                  <span>{shortChipLabel(h.asset_name)}</span>
+                  {shortChipLabel(h.asset_name)}
                 </button>
               );
             })}
@@ -484,7 +486,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               ))}
             </div>
 
-            <div className="ios-divider -mx-4">
+            <div
+              className="ios-divider -mx-4"
+              style={{ minHeight: `${allocMinRows * 42}px` }}
+            >
               {allocItems.map((it, idx) => {
                 const pnl = toNum(it.unrealized_pnl_eur);
                 return (

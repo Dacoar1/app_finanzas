@@ -75,27 +75,41 @@ function aggregateCandles(raw: CandleDatum[], maxCandles: number): CandleDatum[]
 
 export const CandlestickChart: React.FC<CandlestickChartProps> = ({
   data,
-  height = 190,
+  height,
   dark,
   referenceValue = null,
   maxCandles = 52,
   onScrub,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [width, setWidth] = useState<number>(360);
+  const [size, setSize] = useState<{ width: number; height: number }>({
+    width: 360,
+    height: height ?? 195,
+  });
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    setWidth(el.clientWidth || 360);
+    setSize({
+      width: el.clientWidth || 360,
+      height: height ?? (el.clientHeight || 195),
+    });
     const ro = new ResizeObserver((entries) => {
-      const w = entries[0]?.contentRect?.width;
-      if (w && w > 0) setWidth(w);
+      const rect = entries[0]?.contentRect;
+      if (rect && rect.width > 0) {
+        setSize({
+          width: rect.width,
+          height: height ?? (rect.height > 0 ? rect.height : 195),
+        });
+      }
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [height]);
+
+  const width = size.width;
+  const resolvedHeight = size.height;
 
   const candles = useMemo(() => aggregateCandles(data, maxCandles), [data, maxCandles]);
 
@@ -118,7 +132,7 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
   const padX = 6;
   const padY = 10;
   const plotW = Math.max(10, width - padX * 2);
-  const plotH = Math.max(10, height - padY * 2);
+  const plotH = Math.max(10, resolvedHeight - padY * 2);
 
   const yOf = (val: number) => {
     const ratio = (val - minY) / (maxY - minY || 1);
@@ -152,8 +166,8 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
     return (
       <div
         ref={containerRef}
-        style={{ height }}
-        className="w-full rounded-2xl bg-[var(--bg-surface)] flex items-center justify-center text-[12px] text-[var(--label-tertiary)]"
+        style={height ? { height } : undefined}
+        className="w-full h-full rounded-2xl bg-[var(--bg-surface)] flex items-center justify-center text-[12px] text-[var(--label-tertiary)]"
       >
         Sin suficientes puntos para velas japonesas
       </div>
@@ -163,8 +177,8 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
   return (
     <div
       ref={containerRef}
-      style={{ height }}
-      className="w-full select-none touch-pan-y cursor-crosshair"
+      style={height ? { height } : undefined}
+      className="w-full h-full select-none touch-pan-y cursor-crosshair"
       onMouseMove={(e) => updateScrubFromClientX(e.clientX)}
       onMouseLeave={clearScrub}
       onTouchStart={(e) => {
@@ -175,7 +189,7 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
       }}
       onTouchEnd={clearScrub}
     >
-      <svg width={width} height={height} className="block overflow-visible">
+      <svg width={width} height={resolvedHeight} className="block overflow-visible">
         {/* Optional reference line (e.g. average buy price) */}
         {referenceValue !== null && Number.isFinite(referenceValue) && (
           <line
@@ -195,7 +209,7 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
             x1={padX + (activeIdx + 0.5) * slotW}
             x2={padX + (activeIdx + 0.5) * slotW}
             y1={padY}
-            y2={height - padY}
+            y2={resolvedHeight - padY}
             stroke={cursorColor}
             strokeWidth={1}
             strokeDasharray="3 3"

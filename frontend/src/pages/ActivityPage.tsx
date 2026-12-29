@@ -230,9 +230,9 @@ export const ActivityPage: React.FC<ActivityPageProps> = ({
                     setOnlyUnreviewed(false);
                     setIncludeDeleted(false);
                   }}
-                  className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition cursor-pointer ${
+                  className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     active
-                      ? "bg-[var(--btn-solid-bg)] text-[var(--btn-solid-fg)] font-semibold"
+                      ? "bg-[var(--btn-solid-bg)] text-[var(--btn-solid-fg)]"
                       : "bg-[var(--bg-chip)] text-[var(--label-secondary)]"
                   }`}
                 >
@@ -243,9 +243,9 @@ export const ActivityPage: React.FC<ActivityPageProps> = ({
 
             <button
               onClick={() => setOnlyUnreviewed((v) => !v)}
-              className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 onlyUnreviewed
-                  ? "bg-[var(--blue)] text-white font-semibold"
+                  ? "bg-[var(--blue)] text-white"
                   : "bg-[var(--bg-chip)] text-[var(--label-secondary)]"
               }`}
             >
@@ -254,9 +254,9 @@ export const ActivityPage: React.FC<ActivityPageProps> = ({
 
             <button
               onClick={() => setIncludeDeleted((v) => !v)}
-              className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 includeDeleted
-                  ? "bg-[var(--neg)] text-white font-semibold"
+                  ? "bg-[var(--neg)] text-white"
                   : "bg-[var(--bg-chip)] text-[var(--label-secondary)]"
               }`}
             >

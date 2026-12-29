@@ -136,33 +136,31 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
           {/* === STANDALONE ASSET MARKET PRICE EVOLUTION (LINE OR CANDLESTICKS) === */}
           <section className="space-y-3">
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
+              <div className="min-w-0 flex-1">
+                <div className="h-[16px] leading-[16px] text-[11px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
                   Cotización del activo
                 </div>
-                <div className="mt-1 flex items-baseline gap-2.5 flex-wrap">
-                  <div className="text-[30px] font-bold tracking-[-0.03em] leading-none tabular-nums text-[var(--label-primary)]">
-                    {displayPrice !== null ? formatEur(displayPrice, false) : "—"}
-                  </div>
-                  {displayDelta !== null && (
-                    <span
-                      className={`text-[13px] font-semibold tabular-nums ${
-                        isPositive ? "text-[var(--pos)]" : "text-[var(--neg)]"
-                      }`}
-                    >
+                <div className="mt-1 h-[34px] flex items-center text-[28px] sm:text-[30px] font-bold tracking-[-0.03em] leading-none tabular-nums text-[var(--label-primary)] whitespace-nowrap">
+                  {displayPrice !== null ? formatEur(displayPrice, false) : "—"}
+                </div>
+                <div className="mt-1 h-[20px] flex items-center gap-2 text-[13px] font-semibold tabular-nums whitespace-nowrap overflow-hidden">
+                  {displayDelta !== null ? (
+                    <span className={isPositive ? "text-[var(--pos)]" : "text-[var(--neg)]"}>
                       {isPositive ? "+" : ""}
                       {formatEur(displayDelta, false)}
                       {displayDeltaPct !== null ? ` (${formatPct(displayDeltaPct)})` : ""}
                     </span>
+                  ) : (
+                    <span className="text-[var(--label-tertiary)] font-normal">—</span>
                   )}
-                  <span className="text-[12px] text-[var(--label-tertiary)]">
+                  <span className="text-[12px] font-normal text-[var(--label-tertiary)] shrink-0">
                     {scrub ? formatDate(scrub.date) : range}
                   </span>
                 </div>
               </div>
 
               {/* Line / Candlestick Toggle */}
-              <div className="inline-flex p-0.5 rounded-full bg-[var(--bg-chip)] shrink-0">
+              <div className="inline-flex p-0.5 rounded-full bg-[var(--bg-chip)] shrink-0 mt-1">
                 <button
                   onClick={() => {
                     setChartType("line");
@@ -196,49 +194,52 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
               </div>
             </div>
 
-            {/* Subtle Legend + OHLC readout / Period Min-Max */}
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--label-secondary)] tabular-nums">
-              {chartType === "candle" && scrub?.open !== undefined ? (
-                <div className="flex flex-wrap items-center gap-3">
-                  <span>Ap <strong className="text-[var(--label-primary)]">{formatEur(scrub.open, false)}</strong></span>
-                  <span>Máx <strong className="text-[var(--pos)]">{formatEur(scrub.high, false)}</strong></span>
-                  <span>Mín <strong className="text-[var(--neg)]">{formatEur(scrub.low, false)}</strong></span>
-                  <span>Cierre <strong className="text-[var(--label-primary)]">{formatEur(scrub.price, false)}</strong></span>
-                </div>
-              ) : (
-                <div className="flex items-center gap-3">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className="inline-block w-3 h-[2px] rounded-full"
-                      style={{ backgroundColor: strokeColor }}
-                    />
-                    Precio mercado
-                  </span>
-                  {avgBuyPrice !== null && (
+            {/* Fixed 2-row Legend + Period Min-Max (0px layout shift on scrub) */}
+            <div className="space-y-1 text-[11px] text-[var(--label-secondary)] tabular-nums">
+              <div className="h-[18px] flex items-center gap-3 whitespace-nowrap overflow-hidden">
+                {chartType === "candle" && scrub?.open !== undefined ? (
+                  <>
+                    <span>Ap <strong className="font-semibold text-[var(--label-primary)]">{formatEur(scrub.open, false)}</strong></span>
+                    <span>Máx <strong className="font-semibold text-[var(--pos)]">{formatEur(scrub.high, false)}</strong></span>
+                    <span>Mín <strong className="font-semibold text-[var(--neg)]">{formatEur(scrub.low, false)}</strong></span>
+                    <span>Ci <strong className="font-semibold text-[var(--label-primary)]">{formatEur(scrub.price, false)}</strong></span>
+                  </>
+                ) : (
+                  <>
                     <span className="inline-flex items-center gap-1.5">
                       <span
-                        className="inline-block w-3 border-t-[1.5px] border-dashed"
-                        style={{ borderColor: avgLineColor }}
+                        className="inline-block w-3 h-[2px] rounded-full shrink-0"
+                        style={{ backgroundColor: strokeColor }}
                       />
-                      Precio medio ({formatEur(avgBuyPrice, false)})
+                      Precio mercado
                     </span>
-                  )}
-                </div>
-              )}
-              {priceHist?.period_low_eur && priceHist?.period_high_eur && (
-                <span className="text-[var(--label-tertiary)]">
-                  Mín {formatEur(priceHist.period_low_eur, false)} · Máx{" "}
-                  {formatEur(priceHist.period_high_eur, false)}
-                </span>
-              )}
+                    {avgBuyPrice !== null && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <span
+                          className="inline-block w-3 border-t-[1.5px] border-dashed shrink-0"
+                          style={{ borderColor: avgLineColor }}
+                        />
+                        Precio medio ({formatEur(avgBuyPrice, false)})
+                      </span>
+                    )}
+                  </>
+                )}
+              </div>
+              <div className="h-[16px] text-[var(--label-tertiary)] whitespace-nowrap overflow-hidden">
+                {priceHist?.period_low_eur && priceHist?.period_high_eur
+                  ? `Mín ${formatEur(priceHist.period_low_eur, false)} · Máx ${formatEur(priceHist.period_high_eur, false)}`
+                  : "\u00A0"}
+              </div>
             </div>
 
             <div
-              className="h-[168px] w-full select-none -mx-1"
+              className={`h-[168px] w-full select-none -mx-1 transition-opacity duration-150 ${
+                loadingChart && chartData.length >= 2 ? "opacity-50" : "opacity-100"
+              }`}
               onMouseLeave={() => setScrub(null)}
               onTouchEnd={() => setScrub(null)}
             >
-              {loadingChart ? (
+              {loadingChart && chartData.length < 2 ? (
                 <div className="h-full rounded-2xl bg-[var(--bg-surface)] flex items-center justify-center text-[12px] text-[var(--label-tertiary)]">
                   Descargando cotización histórica...
                 </div>
@@ -249,7 +250,6 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
               ) : chartType === "candle" ? (
                 <CandlestickChart
                   data={candleData}
-                  height={168}
                   dark={resolvedDark}
                   referenceValue={avgBuyPrice}
                   maxCandles={48}

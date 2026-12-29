@@ -73,9 +73,9 @@ export const Layout: React.FC<LayoutProps> = ({
               <button
                 key={item.key}
                 onClick={() => onSelectTab(item.key)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-[14px] text-[13px] transition cursor-pointer ${
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-[14px] text-[13px] font-medium transition-colors cursor-pointer ${
                   active
-                    ? "liquid-glass-active text-[var(--label-primary)] font-semibold"
+                    ? "liquid-glass-active text-[var(--label-primary)]"
                     : "text-[var(--label-secondary)] hover:bg-[var(--bg-grouped-row-hover)] hover:text-[var(--label-primary)]"
                 }`}
               >
@@ -160,7 +160,7 @@ export const Layout: React.FC<LayoutProps> = ({
                   }`}
                 >
                   {item.icon}
-                  <span className={`text-[10px] mt-0.5 leading-tight ${active ? "font-semibold" : "font-medium"}`}>
+                  <span className="text-[10px] mt-0.5 leading-tight font-medium">
                     {item.label}
                   </span>
                   {item.badge !== undefined && (
