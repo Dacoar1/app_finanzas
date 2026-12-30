@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from bisect import bisect_left
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
@@ -308,6 +309,52 @@ async def get_asset_price_history(
                 },
             ]
 
+    # Attach buy (+) and sell (-) markers for this asset onto the matching/nearest chart point
+    point_dates = [p["date"] for p in ohlc_points]
+    markers: dict[int, dict[str, int | Decimal]] = {}
+    if point_dates:
+        first_d = point_dates[0]
+        tx_rows = db.scalars(
+            select(Transaction)
+            .where(
+                Transaction.asset_id == asset.id,
+                Transaction.is_deleted.is_(False),
+                Transaction.tx_type.in_(("buy", "initial_position", "reward", "sell")),
+            )
+            .order_by(Transaction.trade_date.asc())
+        ).all()
+
+        for tx in tx_rows:
+            tx_d = tx.trade_date.date()
+            if tx_d < first_d:
+                continue
+            pos = bisect_left(point_dates, tx_d)
+            if pos >= len(point_dates):
+                idx = len(point_dates) - 1
+            elif pos == 0:
+                idx = 0
+            else:
+                prev_diff = (tx_d - point_dates[pos - 1]).days
+                next_diff = (point_dates[pos] - tx_d).days
+                idx = pos if next_diff <= prev_diff else pos - 1
+
+            bucket = markers.setdefault(
+                idx,
+                {
+                    "buy_count": 0,
+                    "sell_count": 0,
+                    "buy_amount_eur": Decimal("0"),
+                    "sell_amount_eur": Decimal("0"),
+                },
+            )
+            if tx.tx_type in ("buy", "initial_position", "reward"):
+                bucket["buy_count"] = int(bucket["buy_count"]) + 1
+                amt = tx.net_amount_eur if tx.net_amount_eur > 0 else (tx.market_value_ref_eur or Decimal("0"))
+                bucket["buy_amount_eur"] = Decimal(bucket["buy_amount_eur"]) + amt
+            elif tx.tx_type == "sell":
+                bucket["sell_count"] = int(bucket["sell_count"]) + 1
+                bucket["sell_amount_eur"] = Decimal(bucket["sell_amount_eur"]) + tx.net_amount_eur
+
     points_out = [
         PricePointOut(
             date=p["date"],
@@ -315,8 +362,12 @@ async def get_asset_price_history(
             open_eur=p.get("open_eur"),
             high_eur=p.get("high_eur"),
             low_eur=p.get("low_eur"),
+            buy_count=int(markers[i]["buy_count"]) if i in markers else 0,
+            sell_count=int(markers[i]["sell_count"]) if i in markers else 0,
+            buy_amount_eur=Decimal(markers[i]["buy_amount_eur"]) if i in markers else Decimal("0"),
+            sell_amount_eur=Decimal(markers[i]["sell_amount_eur"]) if i in markers else Decimal("0"),
         )
-        for p in ohlc_points
+        for i, p in enumerate(ohlc_points)
     ]
 
     change_eur: Decimal | None = None

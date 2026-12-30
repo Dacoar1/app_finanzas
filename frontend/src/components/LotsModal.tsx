@@ -6,6 +6,7 @@ import { CandlestickChart, type CandleDatum } from "./CandlestickChart";
 import { usePrivacy } from "../context/PrivacyContext";
 import { useTheme } from "../context/ThemeContext";
 import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
+import { useSheetSwipeDismiss } from "../hooks/useSheetSwipeDismiss";
 import type { AssetLotsDetail, AssetPriceHistory } from "../types";
 import { formatDate, formatEur, formatPct, formatQty, PLATFORM_LABELS, toNum } from "../utils/format";
 
@@ -27,11 +28,19 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
     open?: number;
     high?: number;
     low?: number;
+    buyCount?: number;
+    sellCount?: number;
+    buyAmount?: number;
+    sellAmount?: number;
   } | null>(null);
   const [loadingLots, setLoadingLots] = useState(false);
   const [loadingChart, setLoadingChart] = useState(false);
 
   useBodyScrollLock(Boolean(assetId));
+  const { sheetRef, scrollRef, sheetStyle, backdropStyle } = useSheetSwipeDismiss(
+    Boolean(assetId),
+    onClose
+  );
 
   useEffect(() => {
     if (!assetId) return;
@@ -61,7 +70,17 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
     const open = p.open_eur ? Number(toNum(p.open_eur).toFixed(4)) : close;
     const high = p.high_eur ? Number(toNum(p.high_eur).toFixed(4)) : Math.max(open, close);
     const low = p.low_eur ? Number(toNum(p.low_eur).toFixed(4)) : Math.min(open, close);
-    return { date: p.date, price: close, open, high, low };
+    return {
+      date: p.date,
+      price: close,
+      open,
+      high,
+      low,
+      buyCount: p.buy_count ?? 0,
+      sellCount: p.sell_count ?? 0,
+      buyAmount: toNum(p.buy_amount_eur),
+      sellAmount: toNum(p.sell_amount_eur),
+    };
   });
 
   const candleData: CandleDatum[] = chartData.map((p) => ({
@@ -70,7 +89,13 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
     high: p.high,
     low: p.low,
     close: p.price,
+    buyCount: p.buyCount,
+    sellCount: p.sellCount,
+    buyAmount: p.buyAmount,
+    sellAmount: p.sellAmount,
   }));
+
+  const hasAnyTradeMarkers = chartData.some((p) => p.buyCount > 0 || p.sellCount > 0);
 
   const totalOpenQty = (detail?.open_lots ?? []).reduce((a, l) => a + toNum(l.quantity), 0);
   const totalOpenCost = (detail?.open_lots ?? []).reduce((a, l) => a + toNum(l.cost_eur), 0);
@@ -103,39 +128,99 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
     : resolvedDark
     ? "#FF453A"
     : "#D70015";
+  const buyMarkerColor = resolvedDark ? "#30D158" : "#248A3D";
+  const sellMarkerColor = resolvedDark ? "#FF453A" : "#D70015";
+  const sheetBgStroke = resolvedDark ? "#1C1C1E" : "#FFFFFF";
   const avgLineColor = resolvedDark ? "rgba(235, 235, 245, 0.4)" : "rgba(60, 60, 67, 0.35)";
+
+  // Buy (+) and Sell (-) markers on the asset evolution line chart
+  const renderTradeDot = (props: {
+    cx?: number;
+    cy?: number;
+    index?: number;
+    payload?: (typeof chartData)[number];
+  }) => {
+    const { cx, cy, index, payload } = props;
+    if (cx === undefined || cy === undefined || !payload) return <g key={`empty-${index ?? 0}`} />;
+    const hasBuy = payload.buyCount > 0;
+    const hasSell = payload.sellCount > 0;
+    if (!hasBuy && !hasSell) return <g key={`empty-${index ?? 0}`} />;
+
+    return (
+      <g key={`asset-trade-${payload.date}-${index ?? 0}`}>
+        {hasBuy && (
+          <g transform={`translate(${cx}, ${hasSell ? cy - 8 : cy})`}>
+            <circle r={6.5} fill={buyMarkerColor} stroke={sheetBgStroke} strokeWidth={1.4} />
+            <text
+              x={0}
+              y={3.2}
+              textAnchor="middle"
+              fontSize="10"
+              fontWeight="700"
+              fill="#FFFFFF"
+            >
+              +
+            </text>
+          </g>
+        )}
+        {hasSell && (
+          <g transform={`translate(${cx}, ${hasBuy ? cy + 8 : cy})`}>
+            <circle r={6.5} fill={sellMarkerColor} stroke={sheetBgStroke} strokeWidth={1.4} />
+            <text
+              x={0}
+              y={3}
+              textAnchor="middle"
+              fontSize="10.5"
+              fontWeight="700"
+              fill="#FFFFFF"
+            >
+              −
+            </text>
+          </g>
+        )}
+      </g>
+    );
+  };
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] sm:p-4"
+      style={backdropStyle}
       onClick={onClose}
     >
       <div
+        ref={sheetRef}
+        style={sheetStyle}
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-xl ios-sheet rounded-t-[28px] sm:rounded-[24px] overflow-hidden max-h-[90vh] flex flex-col"
+        className="w-full sm:max-w-xl ios-sheet rounded-t-[28px] sm:rounded-[24px] overflow-hidden max-h-[90vh] flex flex-col will-change-transform"
       >
-        <div className="sm:hidden flex justify-center pt-2.5 pb-1">
-          <div className="w-9 h-1 rounded-full bg-[var(--label-tertiary)]/50" />
-        </div>
-
-        <div className="flex items-center justify-between px-5 py-3.5 ios-hairline-b">
-          <div className="min-w-0 pr-3">
-            <h2 className="text-[16px] font-semibold text-[var(--label-primary)] truncate">
-              {detail?.asset_name ?? priceHist?.asset_name ?? "Detalle del activo"}
-            </h2>
-            {priceHist?.isin && (
-              <p className="text-[11px] text-[var(--label-tertiary)] font-mono mt-0.5">{priceHist.isin}</p>
-            )}
+        <div
+          data-sheet-handle="true"
+          className="touch-none select-none"
+        >
+          <div className="sm:hidden flex justify-center pt-2.5 pb-1">
+            <div className="w-9 h-1 rounded-full bg-[var(--label-tertiary)]/50" />
           </div>
-          <button
-            onClick={onClose}
-            className="h-8 w-8 rounded-full bg-[var(--bg-chip)] flex items-center justify-center text-[var(--label-secondary)] shrink-0 cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
+
+          <div className="flex items-center justify-between px-5 py-3.5 ios-hairline-b">
+            <div className="min-w-0 pr-3">
+              <h2 className="text-[16px] font-semibold text-[var(--label-primary)] truncate">
+                {detail?.asset_name ?? priceHist?.asset_name ?? "Detalle del activo"}
+              </h2>
+              {priceHist?.isin && (
+                <p className="text-[11px] text-[var(--label-tertiary)] font-mono mt-0.5">{priceHist.isin}</p>
+              )}
+            </div>
+            <button
+              onClick={onClose}
+              className="h-8 w-8 rounded-full bg-[var(--bg-chip)] flex items-center justify-center text-[var(--label-secondary)] shrink-0 cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
-        <div className="p-5 space-y-6 overflow-y-auto overscroll-contain safe-bottom">
+        <div ref={scrollRef} className="p-5 space-y-6 overflow-y-auto overscroll-contain no-scrollbar safe-bottom">
           {/* === STANDALONE ASSET MARKET PRICE EVOLUTION (LINE OR CANDLESTICKS) === */}
           <section className="space-y-3">
             <div className="flex items-start justify-between gap-3">
@@ -159,6 +244,16 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
                   <span className="text-[12px] font-normal text-[var(--label-tertiary)] shrink-0">
                     {scrub ? formatDate(scrub.date) : range}
                   </span>
+                  {scrub && (scrub.buyCount ?? 0) > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-[var(--pos-bg)] text-[var(--pos)] text-[10px] font-semibold shrink-0">
+                      + {scrub.buyAmount ? formatEur(scrub.buyAmount, hideAmounts) : `${scrub.buyCount} op.`}
+                    </span>
+                  )}
+                  {scrub && (scrub.sellCount ?? 0) > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-[var(--neg-bg)] text-[var(--neg)] text-[10px] font-semibold shrink-0">
+                      − {scrub.sellAmount ? formatEur(scrub.sellAmount, hideAmounts) : `${scrub.sellCount} op.`}
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -225,6 +320,16 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
                         Precio medio ({formatEur(avgBuyPrice, false)})
                       </span>
                     )}
+                    {hasAnyTradeMarkers && (
+                      <span className="inline-flex items-center gap-1 text-[var(--label-tertiary)]">
+                        <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-[var(--pos)] text-white text-[9px] font-bold leading-none">
+                          +
+                        </span>
+                        <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-[var(--neg)] text-white text-[9px] font-bold leading-none">
+                          −
+                        </span>
+                      </span>
+                    )}
                   </>
                 )}
               </div>
@@ -236,7 +341,8 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
             </div>
 
             <div
-              className={`h-[168px] w-full select-none -mx-1 transition-opacity duration-150 ${
+              data-no-sheet-drag="true"
+              className={`h-[168px] w-full select-none touch-pan-y transition-opacity duration-150 ${
                 loadingChart && chartData.length >= 2 ? "opacity-50" : "opacity-100"
               }`}
               onMouseLeave={() => setScrub(null)}
@@ -265,6 +371,10 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
                             open: c.open,
                             high: c.high,
                             low: c.low,
+                            buyCount: c.buyCount,
+                            sellCount: c.sellCount,
+                            buyAmount: c.buyAmount,
+                            sellAmount: c.sellAmount,
                           }
                         : null
                     )
@@ -274,7 +384,7 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
                     data={chartData}
-                    margin={{ top: 6, right: 4, left: 4, bottom: 4 }}
+                    margin={{ top: 10, right: 10, left: 10, bottom: 10 }}
                     onMouseMove={(state) => {
                       const p = state?.activePayload?.[0]?.payload;
                       if (p) setScrub(p);
@@ -309,6 +419,8 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
                       stroke={strokeColor}
                       strokeWidth={2}
                       fill="url(#assetQuoteGrad)"
+                      dot={renderTradeDot}
+                      activeDot={{ r: 4, fill: strokeColor, stroke: sheetBgStroke, strokeWidth: 1.5 }}
                       isAnimationActive={false}
                     />
                   </AreaChart>

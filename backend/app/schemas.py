@@ -356,6 +356,10 @@ class PricePointOut(BaseModel):
     open_eur: Decimal | None = None
     high_eur: Decimal | None = None
     low_eur: Decimal | None = None
+    buy_count: int = 0
+    sell_count: int = 0
+    buy_amount_eur: Decimal = Decimal("0")
+    sell_amount_eur: Decimal = Decimal("0")
 
 
 class AssetPriceHistoryOut(BaseModel):

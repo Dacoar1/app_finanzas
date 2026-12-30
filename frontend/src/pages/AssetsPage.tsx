@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { AlertTriangle, ChevronRight, Plus, RefreshCw, Sliders, Trash2, X } from "lucide-react";
 import { apiFetch } from "../api/client";
 import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
+import { useSheetSwipeDismiss } from "../hooks/useSheetSwipeDismiss";
 import type { Asset, AssetClassType, QuoteProviderType } from "../types";
 import { ASSET_CLASS_LABELS, formatEur } from "../utils/format";
 
@@ -27,6 +28,11 @@ export const AssetsPage: React.FC<AssetsPageProps> = ({ assets, onChanged }) => 
   const [error, setError] = useState<string | null>(null);
 
   useBodyScrollLock(sheetMode !== "closed");
+  const { sheetRef, scrollRef, sheetStyle, backdropStyle } = useSheetSwipeDismiss(
+    sheetMode !== "closed",
+    () => setSheetMode("closed"),
+    sheetMode
+  );
 
   const openCreate = () => {
     setTargetAsset(null);
@@ -187,29 +193,35 @@ export const AssetsPage: React.FC<AssetsPageProps> = ({ assets, onChanged }) => 
       {(sheetMode === "create" || sheetMode === "edit") && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] sm:p-4"
+          style={backdropStyle}
           onClick={() => setSheetMode("closed")}
         >
           <div
+            ref={sheetRef}
+            style={sheetStyle}
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-lg ios-sheet rounded-t-[28px] sm:rounded-[24px] overflow-hidden max-h-[92vh] flex flex-col"
+            className="w-full sm:max-w-lg ios-sheet rounded-t-[28px] sm:rounded-[24px] overflow-hidden max-h-[92vh] flex flex-col will-change-transform"
           >
-            <div className="sm:hidden flex justify-center pt-2.5 pb-1">
-              <div className="w-9 h-1 rounded-full bg-[var(--label-tertiary)]/50" />
+            <div data-sheet-handle="true" className="touch-none select-none">
+              <div className="sm:hidden flex justify-center pt-2.5 pb-1">
+                <div className="w-9 h-1 rounded-full bg-[var(--label-tertiary)]/50" />
+              </div>
+
+              <div className="flex items-center justify-between px-5 py-3.5 ios-hairline-b">
+                <h3 className="text-[16px] font-semibold text-[var(--label-primary)]">
+                  {sheetMode === "edit" ? "Editar activo" : "Nuevo activo"}
+                </h3>
+                <button
+                  onClick={() => setSheetMode("closed")}
+                  className="h-8 w-8 rounded-full bg-[var(--bg-chip)] flex items-center justify-center text-[var(--label-secondary)] cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
-            <div className="flex items-center justify-between px-5 py-3.5 ios-hairline-b">
-              <h3 className="text-[16px] font-semibold text-[var(--label-primary)]">
-                {sheetMode === "edit" ? "Editar activo" : "Nuevo activo"}
-              </h3>
-              <button
-                onClick={() => setSheetMode("closed")}
-                className="h-8 w-8 rounded-full bg-[var(--bg-chip)] flex items-center justify-center text-[var(--label-secondary)] cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveAsset} className="p-5 space-y-4 overflow-y-auto overscroll-contain safe-bottom">
+            <div ref={scrollRef} className="overflow-y-auto overscroll-contain no-scrollbar">
+            <form onSubmit={handleSaveAsset} className="p-5 space-y-4 safe-bottom">
               {/* Quick actions strip when editing */}
               {sheetMode === "edit" && targetAsset && (
                 <div className="flex items-center gap-2">
@@ -326,6 +338,7 @@ export const AssetsPage: React.FC<AssetsPageProps> = ({ assets, onChanged }) => 
                 {saving ? "Guardando..." : "Guardar"}
               </button>
             </form>
+            </div>
           </div>
         </div>
       )}
@@ -334,23 +347,31 @@ export const AssetsPage: React.FC<AssetsPageProps> = ({ assets, onChanged }) => 
       {sheetMode === "manual" && targetAsset && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] sm:p-4"
+          style={backdropStyle}
           onClick={() => setSheetMode("closed")}
         >
+          <div
+            ref={sheetRef}
+            style={sheetStyle}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-sm ios-sheet rounded-t-[28px] sm:rounded-[24px] p-5 safe-bottom will-change-transform"
+          >
           <form
             onSubmit={handleSaveManualPrice}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-sm ios-sheet rounded-t-[28px] sm:rounded-[24px] p-5 space-y-4 safe-bottom"
+            className="space-y-4"
           >
-            <div className="sm:hidden flex justify-center -mt-2 pb-1">
-              <div className="w-9 h-1 rounded-full bg-[var(--label-tertiary)]/50" />
-            </div>
-            <div>
-              <h3 className="text-[16px] font-semibold text-[var(--label-primary)]">
-                Precio manual · {targetAsset.name}
-              </h3>
-              <p className="text-[12px] text-[var(--label-secondary)] mt-1">
-                Déjalo vacío para borrar el precio manual y volver a la fuente automática.
-              </p>
+            <div data-sheet-handle="true" className="touch-none select-none">
+              <div className="sm:hidden flex justify-center -mt-2 pb-2">
+                <div className="w-9 h-1 rounded-full bg-[var(--label-tertiary)]/50" />
+              </div>
+              <div>
+                <h3 className="text-[16px] font-semibold text-[var(--label-primary)]">
+                  Precio manual · {targetAsset.name}
+                </h3>
+                <p className="text-[12px] text-[var(--label-secondary)] mt-1">
+                  Déjalo vacío para borrar el precio manual y volver a la fuente automática.
+                </p>
+              </div>
             </div>
             <input
               type="number"
@@ -378,6 +399,7 @@ export const AssetsPage: React.FC<AssetsPageProps> = ({ assets, onChanged }) => 
               </button>
             </div>
           </form>
+          </div>
         </div>
       )}
     </div>

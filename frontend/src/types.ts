@@ -190,6 +190,10 @@ export interface PricePoint {
   open_eur?: string | null;
   high_eur?: string | null;
   low_eur?: string | null;
+  buy_count?: number;
+  sell_count?: number;
+  buy_amount_eur?: string;
+  sell_amount_eur?: string;
 }
 
 export interface AssetPriceHistory {

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { apiFetch } from "../api/client";
 import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
+import { useSheetSwipeDismiss } from "../hooks/useSheetSwipeDismiss";
 import type { Asset, PlatformType, Template, Transaction, TxType } from "../types";
 
 interface TransactionModalProps {
@@ -48,6 +49,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   useBodyScrollLock(open);
+  const { sheetRef, scrollRef, sheetStyle, backdropStyle } = useSheetSwipeDismiss(open, onClose);
 
   useEffect(() => {
     if (!open) return;
@@ -181,30 +183,36 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] sm:p-4"
+      style={backdropStyle}
       onClick={onClose}
     >
       <div
+        ref={sheetRef}
+        style={sheetStyle}
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-lg ios-sheet rounded-t-[28px] sm:rounded-[24px] overflow-hidden max-h-[92vh] flex flex-col"
+        className="w-full sm:max-w-lg ios-sheet rounded-t-[28px] sm:rounded-[24px] overflow-hidden max-h-[92vh] flex flex-col will-change-transform"
       >
-        {/* iOS grab handle */}
-        <div className="sm:hidden flex justify-center pt-2.5 pb-1">
-          <div className="w-9 h-1 rounded-full bg-[var(--label-tertiary)]/50" />
+        {/* iOS grab handle + header */}
+        <div data-sheet-handle="true" className="touch-none select-none">
+          <div className="sm:hidden flex justify-center pt-2.5 pb-1">
+            <div className="w-9 h-1 rounded-full bg-[var(--label-tertiary)]/50" />
+          </div>
+
+          <div className="flex items-center justify-between px-5 py-3.5 ios-hairline-b">
+            <h2 className="text-[16px] font-semibold text-[var(--label-primary)]">
+              {editingTx ? "Editar operación" : "Nueva operación"}
+            </h2>
+            <button
+              onClick={onClose}
+              className="h-8 w-8 rounded-full bg-[var(--bg-chip)] flex items-center justify-center text-[var(--label-secondary)] cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center justify-between px-5 py-3.5 ios-hairline-b">
-          <h2 className="text-[16px] font-semibold text-[var(--label-primary)]">
-            {editingTx ? "Editar operación" : "Nueva operación"}
-          </h2>
-          <button
-            onClick={onClose}
-            className="h-8 w-8 rounded-full bg-[var(--bg-chip)] flex items-center justify-center text-[var(--label-secondary)] cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto overscroll-contain safe-bottom">
+        <div ref={scrollRef} className="overflow-y-auto overscroll-contain no-scrollbar">
+        <form onSubmit={handleSubmit} className="p-5 space-y-4 safe-bottom">
           {!editingTx && templates.length > 0 && (
             <div>
               <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--label-tertiary)] mb-2">
@@ -595,6 +603,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </>
           )}
         </form>
+        </div>
       </div>
     </div>
   );

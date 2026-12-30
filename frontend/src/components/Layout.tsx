@@ -54,7 +54,7 @@ export const Layout: React.FC<LayoutProps> = ({
   ];
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-[var(--bg-canvas)] text-[var(--label-primary)]">
+    <div className="min-h-screen flex flex-col md:flex-row bg-[var(--bg-canvas)] text-[var(--label-primary)] overflow-x-clip">
       {/* macOS Tahoe style floating neutral Liquid Glass sidebar */}
       <aside className="hidden md:flex md:w-[236px] md:flex-col md:fixed md:top-4 md:bottom-4 md:left-4 z-30 liquid-glass rounded-[26px] p-3">
         <div className="px-3 pt-2 pb-4">
@@ -105,7 +105,7 @@ export const Layout: React.FC<LayoutProps> = ({
       </aside>
 
       {/* Main Column */}
-      <div className="flex-1 md:pl-[260px] flex flex-col min-h-screen">
+      <div className="flex-1 md:pl-[260px] flex flex-col min-h-screen min-w-0">
         {/* Minimal Native iOS Top Bar (Zero heavy borders or noisy pills) */}
         <header className="sticky top-0 z-20 safe-top bg-[var(--bg-canvas)]/82 backdrop-blur-xl px-4 sm:px-6 pt-3 pb-2.5 flex items-center justify-between max-w-4xl w-full mx-auto">
           <h1 className="text-[17px] font-semibold tracking-tight text-[var(--label-primary)]">

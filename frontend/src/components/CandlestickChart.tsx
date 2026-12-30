@@ -145,8 +145,8 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
     return { minY: lo - span * 0.08, maxY: hi + span * 0.08 };
   }, [candles, referenceValue]);
 
-  const padX = 6;
-  const padY = 10;
+  const padX = 10;
+  const padY = 12;
   const plotW = Math.max(10, width - padX * 2);
   const plotH = Math.max(10, resolvedHeight - padY * 2);
 

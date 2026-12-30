@@ -58,10 +58,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     open?: number;
     high?: number;
     low?: number;
-    buyCount?: number;
-    sellCount?: number;
-    buyAmount?: number;
-    sellAmount?: number;
   } | null>(null);
   const [allocTab, setAllocTab] = useState<"platform" | "class">("platform");
   const [lotsAssetId, setLotsAssetId] = useState<number | null>(null);
@@ -97,10 +93,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     date: p.date,
     valor: Number(toNum(p.portfolio_value_eur).toFixed(2)),
     invertido: Number(toNum(p.invested_capital_eur).toFixed(2)),
-    buyCount: p.buy_count ?? 0,
-    sellCount: p.sell_count ?? 0,
-    buyAmount: toNum(p.buy_amount_eur),
-    sellAmount: toNum(p.sell_amount_eur),
   }));
 
   const candleData: CandleDatum[] = chartData.map((p) => ({
@@ -110,10 +102,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     low: p.valor,
     close: p.valor,
     invested: p.invertido,
-    buyCount: p.buyCount,
-    sellCount: p.sellCount,
-    buyAmount: p.buyAmount,
-    sellAmount: p.sellAmount,
   }));
 
   const isFiltered = selectedAssetIds.length > 0;
@@ -153,59 +141,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     : resolvedDark
     ? "#FF453A"
     : "#D70015";
-  const buyMarkerColor = resolvedDark ? "#30D158" : "#248A3D";
-  const sellMarkerColor = resolvedDark ? "#FF453A" : "#D70015";
   const canvasStroke = resolvedDark ? "#000000" : "#F2F2F7";
   const investedStroke = resolvedDark ? "rgba(235, 235, 245, 0.42)" : "rgba(60, 60, 67, 0.36)";
-
-  // Custom dot renderer for buy (+) and sell (-) markers directly on the main line chart
-  const renderTradeDot = (props: {
-    cx?: number;
-    cy?: number;
-    index?: number;
-    payload?: (typeof chartData)[number];
-  }) => {
-    const { cx, cy, index, payload } = props;
-    if (cx === undefined || cy === undefined || !payload) return <g key={`empty-${index ?? 0}`} />;
-    const hasBuy = payload.buyCount > 0;
-    const hasSell = payload.sellCount > 0;
-    if (!hasBuy && !hasSell) return <g key={`empty-${index ?? 0}`} />;
-
-    return (
-      <g key={`trade-${payload.date}-${index ?? 0}`}>
-        {hasBuy && (
-          <g transform={`translate(${cx}, ${hasSell ? cy - 8 : cy})`}>
-            <circle r={6.5} fill={buyMarkerColor} stroke={canvasStroke} strokeWidth={1.4} />
-            <text
-              x={0}
-              y={3.2}
-              textAnchor="middle"
-              fontSize="10"
-              fontWeight="700"
-              fill="#FFFFFF"
-            >
-              +
-            </text>
-          </g>
-        )}
-        {hasSell && (
-          <g transform={`translate(${cx}, ${hasBuy ? cy + 8 : cy})`}>
-            <circle r={6.5} fill={sellMarkerColor} stroke={canvasStroke} strokeWidth={1.4} />
-            <text
-              x={0}
-              y={3}
-              textAnchor="middle"
-              fontSize="10.5"
-              fontWeight="700"
-              fill="#FFFFFF"
-            >
-              −
-            </text>
-          </g>
-        )}
-      </g>
-    );
-  };
 
   const realizedNum = toNum(summary.realized_pnl_eur);
   const xirrNum = summary.xirr_pct !== null ? toNum(summary.xirr_pct) : null;
@@ -258,16 +195,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               <span className="text-[var(--label-tertiary)] text-[12px] font-normal shrink-0">
                 {scrubPoint ? formatDate(scrubPoint.date) : range}
               </span>
-              {scrubPoint && (scrubPoint.buyCount ?? 0) > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-[var(--pos-bg)] text-[var(--pos)] text-[11px] font-semibold shrink-0">
-                  + {scrubPoint.buyAmount ? formatEur(scrubPoint.buyAmount, hideAmounts) : `${scrubPoint.buyCount} op.`}
-                </span>
-              )}
-              {scrubPoint && (scrubPoint.sellCount ?? 0) > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-[var(--neg-bg)] text-[var(--neg)] text-[11px] font-semibold shrink-0">
-                  − {scrubPoint.sellAmount ? formatEur(scrubPoint.sellAmount, hideAmounts) : `${scrubPoint.sellCount} op.`}
-                </span>
-              )}
             </div>
           </div>
 
@@ -337,32 +264,22 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   {formatEur(displayInvested, hideAmounts)}
                 </strong>
               </span>
-              <span className="hidden sm:inline-flex items-center gap-1 text-[var(--label-tertiary)]">
-                <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-[var(--pos)] text-white text-[9px] font-bold leading-none">
-                  +
-                </span>
-                <span>Compra</span>
-                <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-[var(--neg)] text-white text-[9px] font-bold leading-none ml-1">
-                  −
-                </span>
-                <span>Venta</span>
-              </span>
             </>
           )}
         </div>
 
-        {/* Chart Area (Exact same fixed height for Line and Candlesticks) */}
+        {/* Chart Area (Subtle mobile horizontal inset so edges are effortless to touch/scrub) */}
         <div
-          className="mt-3 -mx-4 sm:mx-0 h-[195px] sm:h-[225px] select-none"
+          className="mt-3 -mx-1.5 sm:mx-0 h-[195px] sm:h-[225px] select-none touch-pan-y"
           onMouseLeave={() => setScrubPoint(null)}
           onTouchEnd={() => setScrubPoint(null)}
         >
           {chartData.length < 2 ? (
-            <div className="h-full mx-4 sm:mx-0 rounded-2xl bg-[var(--bg-surface)] flex items-center justify-center text-[13px] text-[var(--label-tertiary)]">
+            <div className="h-full mx-1.5 sm:mx-0 rounded-2xl bg-[var(--bg-surface)] flex items-center justify-center text-[13px] text-[var(--label-tertiary)]">
               Sin suficiente histórico para la selección actual
             </div>
           ) : chartType === "candle" ? (
-            <div className="px-4 sm:px-0 h-full">
+            <div className="h-full">
               <CandlestickChart
                 data={candleData}
                 dark={resolvedDark}
@@ -376,10 +293,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                           open: c.open,
                           high: c.high,
                           low: c.low,
-                          buyCount: c.buyCount,
-                          sellCount: c.sellCount,
-                          buyAmount: c.buyAmount,
-                          sellAmount: c.sellAmount,
                         }
                       : null
                   )
@@ -390,7 +303,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
                 data={chartData}
-                margin={{ top: 8, right: 0, left: 0, bottom: 4 }}
+                margin={{ top: 8, right: 8, left: 8, bottom: 4 }}
                 onMouseMove={(state) => {
                   const p = state?.activePayload?.[0]?.payload;
                   if (p) setScrubPoint(p);
@@ -425,7 +338,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   stroke={strokeColor}
                   strokeWidth={2.2}
                   fill="url(#trHeroGrad)"
-                  dot={renderTradeDot}
+                  dot={false}
                   activeDot={{ r: 4, fill: strokeColor, stroke: canvasStroke, strokeWidth: 1.5 }}
                   isAnimationActive={false}
                 />
@@ -456,7 +369,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
         {/* Multi-Select Accumulative Asset Filter Chips (zero width shift, zero scrollbar) */}
         {summary.holdings.length > 1 && (
-          <div className="mt-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap pb-0.5 -mx-4 px-4 sm:mx-0 sm:px-0">
+          <div className="mt-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap pb-0.5">
             <button
               onClick={() => setSelectedAssetIds([])}
               className={`px-3 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
