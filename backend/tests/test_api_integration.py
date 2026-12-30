@@ -97,6 +97,11 @@ def test_full_end_to_end_ledger_ingest_override_tombstone_and_export(client, tes
     del_res = client.delete(f"/api/transactions/{crypto_tx_id}")
     assert del_res.status_code == 200
 
+    # only_deleted=true returns strictly deleted transactions
+    only_del_res = client.get("/api/transactions?only_deleted=true")
+    assert only_del_res.status_code == 200
+    assert [t["id"] for t in only_del_res.json()] == [crypto_tx_id]
+
     with patch(
         "app.ingestion.router.fetch_crypto_historical_eur_on_date",
         new=AsyncMock(return_value=Decimal("90000")),

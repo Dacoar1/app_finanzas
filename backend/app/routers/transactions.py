@@ -82,6 +82,7 @@ def list_transactions(
     tx_type: str | None = Query(default=None),
     review_status: str | None = Query(default=None),
     include_deleted: bool = Query(default=False),
+    only_deleted: bool = Query(default=False),
     db: Session = Depends(get_db),
     _user: User = Depends(get_current_user),
 ) -> list[TransactionOut]:
@@ -90,7 +91,9 @@ def list_transactions(
         .options(joinedload(Transaction.asset))
         .order_by(Transaction.trade_date.desc(), Transaction.id.desc())
     )
-    if not include_deleted:
+    if only_deleted:
+        stmt = stmt.where(Transaction.is_deleted.is_(True))
+    elif not include_deleted:
         stmt = stmt.where(Transaction.is_deleted.is_(False))
     if platform:
         stmt = stmt.where(Transaction.platform == platform)

@@ -56,7 +56,7 @@ export const ActivityPage: React.FC<ActivityPageProps> = ({
   const [txs, setTxs] = useState<Transaction[]>([]);
   const [platformFilter, setPlatformFilter] = useState<string>("");
   const [onlyUnreviewed, setOnlyUnreviewed] = useState(false);
-  const [includeDeleted, setIncludeDeleted] = useState(false);
+  const [onlyDeleted, setOnlyDeleted] = useState(false);
 
   // Pending state
   const [pendingItems, setPendingItems] = useState<PendingEmail[]>([]);
@@ -80,11 +80,11 @@ export const ActivityPage: React.FC<ActivityPageProps> = ({
     const params = new URLSearchParams();
     if (platformFilter) params.set("platform", platformFilter);
     if (onlyUnreviewed) params.set("review_status", "auto_unreviewed");
-    if (includeDeleted) params.set("include_deleted", "true");
+    if (onlyDeleted) params.set("only_deleted", "true");
     apiFetch<Transaction[]>(`/api/transactions?${params.toString()}`)
       .then(setTxs)
       .catch(() => setTxs([]));
-  }, [platformFilter, onlyUnreviewed, includeDeleted, refreshSignal]);
+  }, [platformFilter, onlyUnreviewed, onlyDeleted, refreshSignal]);
 
   useEffect(() => {
     apiFetch<PendingEmail[]>("/api/pending")
@@ -222,22 +222,34 @@ export const ActivityPage: React.FC<ActivityPageProps> = ({
       {subTab === "ledger" ? (
         <>
           {/* Native horizontal filter chips */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap pb-0.5 -mx-4 px-4 sm:mx-0 sm:px-0">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap pb-0.5">
+            <button
+              onClick={() => {
+                setPlatformFilter("");
+                setOnlyUnreviewed(false);
+                setOnlyDeleted(false);
+              }}
+              className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                platformFilter === "" && !onlyUnreviewed && !onlyDeleted
+                  ? "bg-[var(--btn-solid-bg)] text-[var(--btn-solid-fg)]"
+                  : "bg-[var(--bg-chip)] text-[var(--label-secondary)]"
+              }`}
+            >
+              Todas
+            </button>
+
             {[
-              { key: "", label: "Todas" },
               { key: "myinvestor", label: "MyInvestor" },
               { key: "trade_republic", label: "Trade Republic" },
               { key: "cryptocom", label: "Crypto.com" },
             ].map((chip) => {
-              const active = platformFilter === chip.key && !onlyUnreviewed && !includeDeleted;
+              const active = platformFilter === chip.key;
               return (
                 <button
                   key={chip.key}
-                  onClick={() => {
-                    setPlatformFilter(chip.key);
-                    setOnlyUnreviewed(false);
-                    setIncludeDeleted(false);
-                  }}
+                  onClick={() =>
+                    setPlatformFilter((prev) => (prev === chip.key ? "" : chip.key))
+                  }
                   className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     active
                       ? "bg-[var(--btn-solid-bg)] text-[var(--btn-solid-fg)]"
@@ -250,7 +262,10 @@ export const ActivityPage: React.FC<ActivityPageProps> = ({
             })}
 
             <button
-              onClick={() => setOnlyUnreviewed((v) => !v)}
+              onClick={() => {
+                setOnlyUnreviewed((v) => !v);
+                setOnlyDeleted(false);
+              }}
               className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 onlyUnreviewed
                   ? "bg-[var(--blue)] text-white"
@@ -261,9 +276,12 @@ export const ActivityPage: React.FC<ActivityPageProps> = ({
             </button>
 
             <button
-              onClick={() => setIncludeDeleted((v) => !v)}
+              onClick={() => {
+                setOnlyDeleted((v) => !v);
+                setOnlyUnreviewed(false);
+              }}
               className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                includeDeleted
+                onlyDeleted
                   ? "bg-[var(--neg)] text-white"
                   : "bg-[var(--bg-chip)] text-[var(--label-secondary)]"
               }`}
@@ -274,7 +292,9 @@ export const ActivityPage: React.FC<ActivityPageProps> = ({
 
           {groupedTxs.length === 0 ? (
             <div className="ios-group p-10 text-center text-[13px] text-[var(--label-secondary)]">
-              No hay movimientos con los filtros seleccionados.
+              {onlyDeleted
+                ? "No hay movimientos borrados."
+                : "No hay movimientos con los filtros seleccionados."}
             </div>
           ) : (
             <div className="space-y-5">
