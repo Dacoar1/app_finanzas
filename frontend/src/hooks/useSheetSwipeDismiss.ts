@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 
 interface SwipeDismissResult {
-  sheetRef: React.RefObject<HTMLDivElement | null>;
-  scrollRef: React.RefObject<HTMLDivElement | null>;
-  sheetStyle: React.CSSProperties;
-  backdropStyle: React.CSSProperties;
+  sheetRef: RefObject<HTMLDivElement>;
+  scrollRef: RefObject<HTMLDivElement>;
+  sheetStyle: CSSProperties;
+  backdropStyle: CSSProperties;
 }
 
 /**
@@ -17,8 +17,8 @@ export function useSheetSwipeDismiss(
   onClose: () => void,
   resetKey?: string | number
 ): SwipeDismissResult {
-  const sheetRef = useRef<HTMLDivElement | null>(null);
-  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -143,7 +143,7 @@ export function useSheetSwipeDismiss(
     };
   }, [isOpen, resetKey]);
 
-  const sheetStyle: React.CSSProperties = dismissing
+  const sheetStyle: CSSProperties = dismissing
     ? {
         transform: "translateY(100%)",
         transition: "transform 0.2s cubic-bezier(0.32, 0.72, 0, 1)",
@@ -160,7 +160,7 @@ export function useSheetSwipeDismiss(
       }
     : {};
 
-  const backdropStyle: React.CSSProperties = dismissing
+  const backdropStyle: CSSProperties = dismissing
     ? { opacity: 0, transition: "opacity 0.2s ease" }
     : isDragging
     ? { opacity: Math.max(0.2, 1 - dragY / 360), transition: "none" }
