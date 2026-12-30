@@ -268,14 +268,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           )}
         </div>
 
-        {/* Chart Area (Subtle mobile horizontal inset so edges are effortless to touch/scrub) */}
+        {/* Chart Area (Tight ~8px mobile horizontal inset so edges remain easy to scrub) */}
         <div
-          className="mt-3 -mx-1.5 sm:mx-0 h-[195px] sm:h-[225px] select-none touch-pan-y"
+          className="mt-3 -mx-3 sm:mx-0 h-[195px] sm:h-[225px] select-none touch-pan-y"
           onMouseLeave={() => setScrubPoint(null)}
           onTouchEnd={() => setScrubPoint(null)}
         >
           {chartData.length < 2 ? (
-            <div className="h-full mx-1.5 sm:mx-0 rounded-2xl bg-[var(--bg-surface)] flex items-center justify-center text-[13px] text-[var(--label-tertiary)]">
+            <div className="h-full mx-3 sm:mx-0 rounded-2xl bg-[var(--bg-surface)] flex items-center justify-center text-[13px] text-[var(--label-tertiary)]">
               Sin suficiente histórico para la selección actual
             </div>
           ) : chartType === "candle" ? (
@@ -303,7 +303,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
                 data={chartData}
-                margin={{ top: 8, right: 8, left: 8, bottom: 4 }}
+                margin={{ top: 8, right: 4, left: 4, bottom: 4 }}
                 onMouseMove={(state) => {
                   const p = state?.activePayload?.[0]?.payload;
                   if (p) setScrubPoint(p);

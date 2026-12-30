@@ -192,7 +192,7 @@ export const AssetsPage: React.FC<AssetsPageProps> = ({ assets, onChanged }) => 
       {/* Create / Edit Asset Bottom Sheet */}
       {(sheetMode === "create" || sheetMode === "edit") && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] pt-[max(3.75rem,calc(env(safe-area-inset-top)+0.75rem))] sm:p-4"
           style={backdropStyle}
           onClick={() => setSheetMode("closed")}
         >
@@ -200,7 +200,7 @@ export const AssetsPage: React.FC<AssetsPageProps> = ({ assets, onChanged }) => 
             ref={sheetRef}
             style={sheetStyle}
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-lg ios-sheet rounded-t-[28px] sm:rounded-[24px] overflow-hidden max-h-[92vh] flex flex-col will-change-transform"
+            className="w-full sm:max-w-lg ios-sheet rounded-t-[28px] sm:rounded-[24px] overflow-hidden max-h-full sm:max-h-[90vh] flex flex-col will-change-transform"
           >
             <div data-sheet-handle="true" className="touch-none select-none">
               <div className="sm:hidden flex justify-center pt-2.5 pb-1">
@@ -220,8 +220,8 @@ export const AssetsPage: React.FC<AssetsPageProps> = ({ assets, onChanged }) => 
               </div>
             </div>
 
-            <div ref={scrollRef} className="overflow-y-auto overscroll-contain no-scrollbar">
-            <form onSubmit={handleSaveAsset} className="p-5 space-y-4 safe-bottom">
+            <div ref={scrollRef} data-modal-scroll="true" className="overflow-y-auto overscroll-contain no-scrollbar">
+            <form onSubmit={handleSaveAsset} className="p-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] space-y-4">
               {/* Quick actions strip when editing */}
               {sheetMode === "edit" && targetAsset && (
                 <div className="flex items-center gap-2">
@@ -346,7 +346,7 @@ export const AssetsPage: React.FC<AssetsPageProps> = ({ assets, onChanged }) => 
       {/* Manual Fallback Price Sheet */}
       {sheetMode === "manual" && targetAsset && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] pt-[max(3.75rem,calc(env(safe-area-inset-top)+0.75rem))] sm:p-4"
           style={backdropStyle}
           onClick={() => setSheetMode("closed")}
         >
@@ -354,7 +354,7 @@ export const AssetsPage: React.FC<AssetsPageProps> = ({ assets, onChanged }) => 
             ref={sheetRef}
             style={sheetStyle}
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-sm ios-sheet rounded-t-[28px] sm:rounded-[24px] p-5 safe-bottom will-change-transform"
+            className="w-full sm:max-w-sm ios-sheet rounded-t-[28px] sm:rounded-[24px] p-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] will-change-transform"
           >
           <form
             onSubmit={handleSaveManualPrice}

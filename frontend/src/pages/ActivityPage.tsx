@@ -16,6 +16,7 @@ import {
 import { apiFetch } from "../api/client";
 import { usePrivacy } from "../context/PrivacyContext";
 import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
+import { useSheetSwipeDismiss } from "../hooks/useSheetSwipeDismiss";
 import type { Asset, PendingEmail, PlatformType, Transaction, TxType } from "../types";
 import { formatDate, formatEur, formatQty, PLATFORM_LABELS, TX_TYPE_LABELS } from "../utils/format";
 
@@ -70,6 +71,10 @@ export const ActivityPage: React.FC<ActivityPageProps> = ({
   const [pError, setPError] = useState<string | null>(null);
 
   useBodyScrollLock(Boolean(selectedPending));
+  const { sheetRef, scrollRef, sheetStyle, backdropStyle } = useSheetSwipeDismiss(
+    Boolean(selectedPending),
+    () => setSelectedPending(null)
+  );
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -424,27 +429,33 @@ export const ActivityPage: React.FC<ActivityPageProps> = ({
           {/* Review Bottom Sheet */}
           {selectedPending && (
             <div
-              className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] sm:p-4"
+              className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] pt-[max(3.75rem,calc(env(safe-area-inset-top)+0.75rem))] sm:p-4"
+              style={backdropStyle}
               onClick={() => setSelectedPending(null)}
             >
               <div
+                ref={sheetRef}
+                style={sheetStyle}
                 onClick={(e) => e.stopPropagation()}
-                className="w-full sm:max-w-lg ios-sheet rounded-t-[28px] sm:rounded-[24px] overflow-hidden max-h-[90vh] flex flex-col"
+                className="w-full sm:max-w-lg ios-sheet rounded-t-[28px] sm:rounded-[24px] overflow-hidden max-h-full sm:max-h-[90vh] flex flex-col will-change-transform"
               >
-                <div className="sm:hidden flex justify-center pt-2.5 pb-1">
-                  <div className="w-9 h-1 rounded-full bg-[var(--label-tertiary)]/50" />
-                </div>
-                <div className="flex items-center justify-between px-5 py-3.5 ios-hairline-b">
-                  <h3 className="text-[16px] font-semibold text-[var(--label-primary)]">Revisar correo</h3>
-                  <button
-                    onClick={() => setSelectedPending(null)}
-                    className="h-8 w-8 rounded-full bg-[var(--bg-chip)] flex items-center justify-center text-[var(--label-secondary)] cursor-pointer"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
+                <div data-sheet-handle="true" className="touch-none select-none">
+                  <div className="sm:hidden flex justify-center pt-2.5 pb-1">
+                    <div className="w-9 h-1 rounded-full bg-[var(--label-tertiary)]/50" />
+                  </div>
+                  <div className="flex items-center justify-between px-5 py-3.5 ios-hairline-b">
+                    <h3 className="text-[16px] font-semibold text-[var(--label-primary)]">Revisar correo</h3>
+                    <button
+                      onClick={() => setSelectedPending(null)}
+                      className="h-8 w-8 rounded-full bg-[var(--bg-chip)] flex items-center justify-center text-[var(--label-secondary)] cursor-pointer"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
 
-                <form onSubmit={handleApprove} className="p-5 space-y-3.5 overflow-y-auto overscroll-contain safe-bottom">
+                <div ref={scrollRef} data-modal-scroll="true" className="overflow-y-auto overscroll-contain no-scrollbar">
+                <form onSubmit={handleApprove} className="p-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] space-y-3.5">
                   <pre className="text-[11px] text-[var(--label-secondary)] bg-[var(--bg-input)] rounded-xl p-3 max-h-40 overflow-auto whitespace-pre-wrap">
                     {selectedPending.raw_body_text}
                   </pre>
@@ -527,6 +538,7 @@ export const ActivityPage: React.FC<ActivityPageProps> = ({
                     Aprobar e incorporar
                   </button>
                 </form>
+                </div>
               </div>
             </div>
           )}

@@ -184,7 +184,7 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] pt-[max(3.75rem,calc(env(safe-area-inset-top)+0.75rem))] sm:p-4"
       style={backdropStyle}
       onClick={onClose}
     >
@@ -192,7 +192,7 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
         ref={sheetRef}
         style={sheetStyle}
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-xl ios-sheet rounded-t-[28px] sm:rounded-[24px] overflow-hidden max-h-[90vh] flex flex-col will-change-transform"
+        className="w-full sm:max-w-xl ios-sheet rounded-t-[28px] sm:rounded-[24px] overflow-hidden max-h-full sm:max-h-[90vh] flex flex-col will-change-transform"
       >
         <div
           data-sheet-handle="true"
@@ -220,7 +220,11 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
           </div>
         </div>
 
-        <div ref={scrollRef} className="p-5 space-y-6 overflow-y-auto overscroll-contain no-scrollbar safe-bottom">
+        <div
+          ref={scrollRef}
+          data-modal-scroll="true"
+          className="p-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] space-y-6 overflow-y-auto overscroll-contain no-scrollbar"
+        >
           {/* === STANDALONE ASSET MARKET PRICE EVOLUTION (LINE OR CANDLESTICKS) === */}
           <section className="space-y-3">
             <div className="flex items-start justify-between gap-3">

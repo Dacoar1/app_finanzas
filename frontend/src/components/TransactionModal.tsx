@@ -182,7 +182,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-[2px] pt-[max(3.75rem,calc(env(safe-area-inset-top)+0.75rem))] sm:p-4"
       style={backdropStyle}
       onClick={onClose}
     >
@@ -190,7 +190,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
         ref={sheetRef}
         style={sheetStyle}
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-lg ios-sheet rounded-t-[28px] sm:rounded-[24px] overflow-hidden max-h-[92vh] flex flex-col will-change-transform"
+        className="w-full sm:max-w-lg ios-sheet rounded-t-[28px] sm:rounded-[24px] overflow-hidden max-h-full sm:max-h-[90vh] flex flex-col will-change-transform"
       >
         {/* iOS grab handle + header */}
         <div data-sheet-handle="true" className="touch-none select-none">
@@ -211,8 +211,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           </div>
         </div>
 
-        <div ref={scrollRef} className="overflow-y-auto overscroll-contain no-scrollbar">
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 safe-bottom">
+        <div ref={scrollRef} data-modal-scroll="true" className="overflow-y-auto overscroll-contain no-scrollbar">
+        <form onSubmit={handleSubmit} className="p-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] space-y-4">
           {!editingTx && templates.length > 0 && (
             <div>
               <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--label-tertiary)] mb-2">
