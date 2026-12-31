@@ -21,6 +21,7 @@ dependencies = [
     "APScheduler>=3.10.4,<4.0.0",
     "tzdata>=2024.2",
     "google-cloud-storage>=2.18.0,<4.0.0",
+    "pywebpush>=2.0.0,<3.0.0",
 ]
 
 [project.optional-dependencies]

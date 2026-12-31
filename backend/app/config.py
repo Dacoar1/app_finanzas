@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     gcs_backup_bucket: str = ""
     gcs_backup_prefix: str = "app_finanzas"
 
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_subject: str = "mailto:alerts@example.com"
+
     brute_force_max_attempts: int = 5
     brute_force_window_minutes: int = 15
 

@@ -209,3 +209,26 @@ export interface AssetPriceHistory {
   period_low_eur: string | null;
   points: PricePoint[];
 }
+
+export interface PriceAlertLog {
+  id: number;
+  asset_id: number;
+  asset_name: string;
+  direction: "up" | "down";
+  change_pct: string;
+  price_eur: string;
+  reference_price_eur: string;
+  triggered_at: string;
+}
+
+export interface PushConfig {
+  vapid_public_key: string;
+  enabled: boolean;
+  crypto_threshold_pct: string;
+  stock_threshold_pct: string;
+  etf_threshold_pct: string;
+  fund_threshold_pct: string;
+  cooldown_hours: number;
+  subscription_count: number;
+  recent_alerts: PriceAlertLog[];
+}

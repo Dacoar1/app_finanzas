@@ -379,3 +379,50 @@ class AssetPriceHistoryOut(BaseModel):
 class GenericMessage(BaseModel):
     message: str
     extra: dict[str, Any] | None = None
+
+
+# === Push Notifications & Price Alerts ===
+class PushSubscriptionKeys(BaseModel):
+    p256dh: str = Field(min_length=10)
+    auth: str = Field(min_length=10)
+
+
+class PushSubscribeRequest(BaseModel):
+    endpoint: str = Field(min_length=10, max_length=2000)
+    keys: PushSubscriptionKeys
+
+
+class PushUnsubscribeRequest(BaseModel):
+    endpoint: str = Field(min_length=10, max_length=2000)
+
+
+class AlertConfigUpdate(BaseModel):
+    enabled: bool | None = None
+    crypto_threshold_pct: Decimal | None = Field(default=None, gt=0, le=100)
+    stock_threshold_pct: Decimal | None = Field(default=None, gt=0, le=100)
+    etf_threshold_pct: Decimal | None = Field(default=None, gt=0, le=100)
+    fund_threshold_pct: Decimal | None = Field(default=None, gt=0, le=100)
+    cooldown_hours: int | None = Field(default=None, ge=1, le=72)
+
+
+class PriceAlertLogOut(BaseModel):
+    id: int
+    asset_id: int
+    asset_name: str
+    direction: str
+    change_pct: Decimal
+    price_eur: Decimal
+    reference_price_eur: Decimal
+    triggered_at: datetime
+
+
+class PushConfigOut(BaseModel):
+    vapid_public_key: str
+    enabled: bool
+    crypto_threshold_pct: Decimal
+    stock_threshold_pct: Decimal
+    etf_threshold_pct: Decimal
+    fund_threshold_pct: Decimal
+    cooldown_hours: int
+    subscription_count: int
+    recent_alerts: list[PriceAlertLogOut]

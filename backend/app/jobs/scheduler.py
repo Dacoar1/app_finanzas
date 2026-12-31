@@ -7,27 +7,49 @@ import logging
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
-from sqlalchemy import select
+from apscheduler.triggers.interval import IntervalTrigger
+from sqlalchemy import func, select
 
 from app.config import Settings
 from app.db import SessionLocal
 from app.engine.fifo import LedgerTx, run_fifo_engine
 from app.engine.metrics import compute_portfolio_breakdown
 from app.jobs.backup import run_daily_gcs_backup
-from app.models import Asset, DailySnapshot, Transaction
+from app.models import AlertConfig, Asset, DailySnapshot, PushSubscription, Transaction
+from app.notifications.push import evaluate_and_send_price_alerts
 from app.quotes.service import refresh_all_quotes, resolve_effective_price
 
 logger = logging.getLogger(__name__)
 
 
-def job_refresh_daily_fund_navs() -> None:
+def job_refresh_daily_fund_navs(settings: Settings) -> None:
     logger.info("Ejecutando actualización diaria de NAV de fondos (ISIN)...")
     db = SessionLocal()
     try:
         stats = asyncio.run(refresh_all_quotes(db, force=True, only_funds=True))
         logger.info("NAV fondos actualizado: %s", stats)
+        alert_stats = evaluate_and_send_price_alerts(db, settings)
+        if alert_stats["triggered"]:
+            logger.info("Alertas de precio tras NAV fondos: %s", alert_stats)
     except Exception as exc:
         logger.exception("Error en actualización diaria de NAV: %s", exc)
+    finally:
+        db.close()
+
+
+def job_check_price_alerts(settings: Settings) -> None:
+    db = SessionLocal()
+    try:
+        cfg = db.get(AlertConfig, 1)
+        sub_count = db.scalar(select(func.count(PushSubscription.id))) or 0
+        if (cfg is not None and not cfg.enabled) or sub_count == 0:
+            return
+        asyncio.run(refresh_all_quotes(db, force=False))
+        alert_stats = evaluate_and_send_price_alerts(db, settings)
+        if alert_stats["triggered"]:
+            logger.info("Alertas de precio disparadas: %s", alert_stats)
+    except Exception as exc:
+        logger.exception("Error comprobando alertas de precio: %s", exc)
     finally:
         db.close()
 
@@ -110,9 +132,15 @@ def job_record_daily_snapshot() -> None:
 def create_scheduler(settings: Settings) -> BackgroundScheduler:
     scheduler = BackgroundScheduler(timezone=settings.timezone)
     scheduler.add_job(
-        job_refresh_daily_fund_navs,
+        lambda: job_refresh_daily_fund_navs(settings),
         CronTrigger(hour=7, minute=30, timezone=settings.timezone),
         id="daily_fund_nav",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        lambda: job_check_price_alerts(settings),
+        IntervalTrigger(minutes=15, timezone=settings.timezone),
+        id="price_alerts_check",
         replace_existing=True,
     )
     scheduler.add_job(

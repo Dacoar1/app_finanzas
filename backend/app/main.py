@@ -17,6 +17,7 @@ from app.jobs.scheduler import create_scheduler
 from app.routers.assets import router as assets_router
 from app.routers.dashboard import router as dashboard_router
 from app.routers.export import router as export_router
+from app.routers.push import router as push_router
 from app.routers.templates import router as templates_router
 from app.routers.transactions import router as transactions_router
 
@@ -65,6 +66,7 @@ def create_app(start_scheduler: bool | None = None) -> FastAPI:
     app.include_router(templates_router)
     app.include_router(dashboard_router)
     app.include_router(export_router)
+    app.include_router(push_router)
     app.include_router(ingestion_router)
 
     # Serve compiled React + Vite PWA static bundle when available
@@ -74,7 +76,7 @@ def create_app(start_scheduler: bool | None = None) -> FastAPI:
         if assets_dir.is_dir():
             app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
 
-        no_cache_files = {"index.html", "sw.js", "registerSW.js", "manifest.webmanifest"}
+        no_cache_files = {"index.html", "sw.js", "push-sw.js", "registerSW.js", "manifest.webmanifest"}
 
         @app.api_route("/{full_path:path}", methods=["GET", "HEAD"], include_in_schema=False)
         def serve_spa(full_path: str):

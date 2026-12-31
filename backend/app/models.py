@@ -203,3 +203,46 @@ class DailySnapshot(Base):
     dividends_net_eur: Mapped[Decimal] = mapped_column(DecimalText(), nullable=False)
     breakdown_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class AlertConfig(Base):
+    __tablename__ = "alert_config"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    crypto_threshold_pct: Mapped[Decimal] = mapped_column(DecimalText(), nullable=False, default=Decimal("5.0"))
+    stock_threshold_pct: Mapped[Decimal] = mapped_column(DecimalText(), nullable=False, default=Decimal("3.0"))
+    etf_threshold_pct: Mapped[Decimal] = mapped_column(DecimalText(), nullable=False, default=Decimal("3.0"))
+    fund_threshold_pct: Mapped[Decimal] = mapped_column(DecimalText(), nullable=False, default=Decimal("2.0"))
+    cooldown_hours: Mapped[int] = mapped_column(Integer, nullable=False, default=8)
+    vapid_public_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    vapid_private_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+
+class PushSubscription(Base):
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    endpoint: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    p256dh: Mapped[str] = mapped_column(Text, nullable=False)
+    auth: Mapped[str] = mapped_column(Text, nullable=False)
+    user_agent: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PriceAlertLog(Base):
+    __tablename__ = "price_alert_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    asset_id: Mapped[int] = mapped_column(ForeignKey("assets.id", ondelete="CASCADE"), nullable=False, index=True)
+    direction: Mapped[str] = mapped_column(String(10), nullable=False)  # up | down
+    change_pct: Mapped[Decimal] = mapped_column(DecimalText(), nullable=False)
+    price_eur: Mapped[Decimal] = mapped_column(DecimalText(), nullable=False)
+    reference_price_eur: Mapped[Decimal] = mapped_column(DecimalText(), nullable=False)
+    triggered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+
+    asset: Mapped[Asset] = relationship("Asset")
