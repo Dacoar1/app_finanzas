@@ -6,7 +6,7 @@ from decimal import Decimal
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.auth.security import get_current_user
@@ -109,12 +109,24 @@ def update_asset(
         asset.isin = isin
         data.pop("isin")
 
+    prev_quote_key = (asset.quote_provider, asset.quote_symbol, asset.quote_currency)
+
     for field, val in data.items():
         if field == "quote_currency" and val:
             val = val.upper().strip()
         elif isinstance(val, str):
             val = val.strip()
         setattr(asset, field, val)
+
+    # If the quote source/ticker changed, purge stale price history & cached quote from the old symbol
+    if (asset.quote_provider, asset.quote_symbol, asset.quote_currency) != prev_quote_key:
+        asset.last_price_eur = None
+        asset.last_price_native = None
+        asset.last_fx_rate = None
+        asset.last_price_at = None
+        db.execute(delete(PriceHistory).where(PriceHistory.asset_id == asset.id))
+        for k in [key for key in _OHLC_CACHE if key[0] == asset.id]:
+            _OHLC_CACHE.pop(k, None)
 
     db.add(asset)
     db.commit()
@@ -229,27 +241,28 @@ async def get_asset_price_history(
                 if fetched:
                     ohlc_points = fetched
                     _OHLC_CACHE[cache_key] = (now_utc, fetched)
-                    # Also persist closes into SQLite price_history for portfolio chart richness
-                    existing_dates = set(
-                        db.scalars(
-                            select(PriceHistory.price_date).where(PriceHistory.asset_id == asset.id)
-                        ).all()
-                    )
-                    added = False
-                    for pt in fetched:
-                        if pt["date"] not in existing_dates:
-                            db.add(
-                                PriceHistory(
-                                    asset_id=asset.id,
-                                    price_date=pt["date"],
-                                    close_eur=pt["price_eur"],
-                                    source=asset.quote_provider,
+                    # Only persist daily-resolution bars into price_history (never 1wk/1mo aggregated bars)
+                    if rk in ("1M", "3M", "YTD", "1A", "1Y"):
+                        existing_dates = set(
+                            db.scalars(
+                                select(PriceHistory.price_date).where(PriceHistory.asset_id == asset.id)
+                            ).all()
+                        )
+                        added = False
+                        for pt in fetched:
+                            if pt["date"] not in existing_dates:
+                                db.add(
+                                    PriceHistory(
+                                        asset_id=asset.id,
+                                        price_date=pt["date"],
+                                        close_eur=pt["price_eur"],
+                                        source=asset.quote_provider,
+                                    )
                                 )
-                            )
-                            existing_dates.add(pt["date"])
-                            added = True
-                    if added:
-                        db.commit()
+                                existing_dates.add(pt["date"])
+                                added = True
+                        if added:
+                            db.commit()
             except Exception:
                 pass
 
