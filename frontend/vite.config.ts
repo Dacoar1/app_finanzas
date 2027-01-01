@@ -9,7 +9,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["icon.svg", "push-sw.js"],
+      includeAssets: ["icon.svg", "push-sw.js", "icons/gold.png"],
       manifest: {
         name: "Mis Inversiones",
         short_name: "Finanzas",

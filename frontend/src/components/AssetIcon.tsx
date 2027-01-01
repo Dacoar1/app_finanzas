@@ -136,12 +136,16 @@ const MinimalWorldMapSvg: React.FC<{ highlight: "developed" | "emerging" }> = ({
 };
 
 /**
- * Clean flat minimalist gold bullion bars icon (Material Design `mdi:gold`).
+ * Retro die-cut sticker gold bullion bars icon (transparent PNG).
  */
 const GoldBullionSvg: React.FC = () => (
-  <svg viewBox="0 0 24 24" className="h-[80%] w-[80%]" fill="#E0AC28" aria-hidden="true">
-    <path d="m1 22 1.5-5h7l1.5 5zm12 0 1.5-5h7l1.5 5zm-7-7 1.5-5h7l1.5 5zm17-8.95-3.86 1.09L18.05 11l-1.09-3.86-3.86-1.09 3.86-1.09 1.09-3.86 1.09 3.86z" />
-  </svg>
+  <img
+    src="/icons/gold.png"
+    alt="Oro"
+    loading="lazy"
+    decoding="async"
+    className="h-[92%] w-[92%] object-contain select-none"
+  />
 );
 
 const BuiltinSvg: React.FC<{ kind: Exclude<BuiltinKind, null> }> = ({ kind }) => {
