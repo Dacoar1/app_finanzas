@@ -172,6 +172,9 @@ class Template(Base):
     default_fees_eur: Mapped[Decimal] = mapped_column(DecimalText(), nullable=False, default=Decimal("0"))
     reminder_day_of_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
     reminder_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    auto_execute: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    shift_weekends: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    last_auto_executed_period: Mapped[str | None] = mapped_column(String(7), nullable=True)
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 

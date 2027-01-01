@@ -79,6 +79,10 @@ export interface Template {
   default_fees_eur: string;
   reminder_day_of_month: number | null;
   reminder_enabled: boolean;
+  auto_execute: boolean;
+  shift_weekends: boolean;
+  last_auto_executed_period: string | null;
+  next_execution_date: string | null;
   last_used_at: string | null;
   is_due_this_month: boolean;
 }

@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 
 from app.auth.router import router as auth_router
 from app.auth.security import ensure_admin_user
@@ -31,6 +32,15 @@ def create_app(start_scheduler: bool | None = None) -> FastAPI:
     async def lifespan(_app: FastAPI):
         # Ensure tables exist (safe alongside Alembic migrations) and bootstrap single admin user
         Base.metadata.create_all(bind=engine)
+        # Lightweight idempotent column upgrades for existing SQLite databases
+        with engine.begin() as conn:
+            cols = {row[1] for row in conn.execute(text("PRAGMA table_info(templates)")).fetchall()}
+            if "auto_execute" not in cols:
+                conn.execute(text("ALTER TABLE templates ADD COLUMN auto_execute BOOLEAN NOT NULL DEFAULT 0"))
+            if "shift_weekends" not in cols:
+                conn.execute(text("ALTER TABLE templates ADD COLUMN shift_weekends BOOLEAN NOT NULL DEFAULT 1"))
+            if "last_auto_executed_period" not in cols:
+                conn.execute(text("ALTER TABLE templates ADD COLUMN last_auto_executed_period VARCHAR(7)"))
         db = SessionLocal()
         try:
             ensure_admin_user(db, settings)

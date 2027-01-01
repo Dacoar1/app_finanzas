@@ -178,7 +178,7 @@ class TransactionOut(BaseModel):
     updated_at: datetime
 
 
-# === Templates ===
+# === Templates & Recurring Operations ===
 class TemplateCreate(BaseModel):
     name: str = Field(min_length=1, max_length=150)
     platform: PlatformType
@@ -188,6 +188,8 @@ class TemplateCreate(BaseModel):
     default_fees_eur: Decimal = Field(default=Decimal("0"), ge=0)
     reminder_day_of_month: int | None = Field(default=None, ge=1, le=28)
     reminder_enabled: bool = False
+    auto_execute: bool = False
+    shift_weekends: bool = True
 
 
 class TemplateUpdate(BaseModel):
@@ -199,6 +201,8 @@ class TemplateUpdate(BaseModel):
     default_fees_eur: Decimal | None = Field(default=None, ge=0)
     reminder_day_of_month: int | None = Field(default=None, ge=1, le=28)
     reminder_enabled: bool | None = None
+    auto_execute: bool | None = None
+    shift_weekends: bool | None = None
 
 
 class TemplateOut(BaseModel):
@@ -214,6 +218,10 @@ class TemplateOut(BaseModel):
     default_fees_eur: Decimal
     reminder_day_of_month: int | None
     reminder_enabled: bool
+    auto_execute: bool = False
+    shift_weekends: bool = True
+    last_auto_executed_period: str | None = None
+    next_execution_date: date | None = None
     last_used_at: datetime | None
     is_due_this_month: bool = False
 

@@ -15,6 +15,7 @@ from app.db import SessionLocal
 from app.engine.fifo import LedgerTx, run_fifo_engine
 from app.engine.metrics import compute_portfolio_breakdown
 from app.jobs.backup import run_daily_gcs_backup
+from app.jobs.recurring import run_due_recurring_templates
 from app.models import AlertConfig, Asset, DailySnapshot, PushSubscription, Transaction
 from app.notifications.push import evaluate_and_send_price_alerts
 from app.quotes.service import refresh_all_quotes, resolve_effective_price
@@ -50,6 +51,18 @@ def job_check_price_alerts(settings: Settings) -> None:
             logger.info("Alertas de precio disparadas: %s", alert_stats)
     except Exception as exc:
         logger.exception("Error comprobando alertas de precio: %s", exc)
+    finally:
+        db.close()
+
+
+def job_run_recurring_templates(settings: Settings) -> None:
+    db = SessionLocal()
+    try:
+        stats = asyncio.run(run_due_recurring_templates(db, settings))
+        if stats["executed"]:
+            logger.info("Operaciones recurrentes ejecutadas: %s", stats)
+    except Exception as exc:
+        logger.exception("Error ejecutando operaciones recurrentes: %s", exc)
     finally:
         db.close()
 
@@ -141,6 +154,18 @@ def create_scheduler(settings: Settings) -> BackgroundScheduler:
         lambda: job_check_price_alerts(settings),
         IntervalTrigger(minutes=15, timezone=settings.timezone),
         id="price_alerts_check",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        lambda: job_run_recurring_templates(settings),
+        CronTrigger(hour=18, minute=15, timezone=settings.timezone),
+        id="recurring_ops_primary",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        lambda: job_run_recurring_templates(settings),
+        CronTrigger(hour=20, minute=30, timezone=settings.timezone),
+        id="recurring_ops_retry",
         replace_existing=True,
     )
     scheduler.add_job(

@@ -397,6 +397,11 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     </div>
                   ) : (
                     <>
+                      {editingTx?.review_status === "auto_unreviewed" && (
+                        <div className="rounded-xl bg-[var(--bg-chip)] px-3 py-2 text-[12px] text-[var(--label-secondary)]">
+                          Introduce las <strong>participaciones reales</strong> de tu bróker: el total en € se mantiene fijo y el precio unitario se recalcula solo.
+                        </div>
+                      )}
                       <div className="grid grid-cols-3 gap-2.5">
                         <div>
                           <label className="block text-[11px] text-[var(--label-secondary)] mb-1">Cantidad</label>
@@ -406,13 +411,27 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                             required
                             value={quantity}
                             onChange={(e) => {
-                              setQuantity(e.target.value);
-                              if (e.target.value && unitPrice) {
-                                const g = (Number(e.target.value) * Number(unitPrice)).toFixed(2);
+                              const nextQty = e.target.value;
+                              setQuantity(nextQty);
+                              const qNum = Number(nextQty);
+                              const netNum = Number(netAmountEur || 0);
+                              const fNum = Number(fees || 0);
+                              // When editing an existing/auto-created fixed-EUR buy (or template with preset Total EUR),
+                              // keep Total EUR fixed and compute the exact real unit price from real shares!
+                              if (
+                                qNum > 0 &&
+                                txType !== "reward" &&
+                                netNum > 0 &&
+                                (Boolean(editingTx) || !unitPrice)
+                              ) {
+                                const grossNum = txType === "sell" ? netNum + fNum : Math.max(0, netNum - fNum);
+                                setGrossAmount(grossNum.toFixed(2));
+                                setUnitPrice((grossNum / qNum).toFixed(4));
+                              } else if (qNum > 0 && unitPrice) {
+                                const g = (qNum * Number(unitPrice)).toFixed(2);
                                 setGrossAmount(g);
                                 if (txType !== "reward") {
-                                  const f = Number(fees || 0);
-                                  const net = txType === "sell" ? Number(g) - f : Number(g) + f;
+                                  const net = txType === "sell" ? Number(g) - fNum : Number(g) + fNum;
                                   setNetAmountEur(Math.max(0, net).toFixed(2));
                                 }
                               }
@@ -463,7 +482,18 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                             step="any"
                             disabled={txType === "reward"}
                             value={txType === "reward" ? "0" : netAmountEur}
-                            onChange={(e) => setNetAmountEur(e.target.value)}
+                            onChange={(e) => {
+                              const nextNet = e.target.value;
+                              setNetAmountEur(nextNet);
+                              const qNum = Number(quantity || 0);
+                              const netNum = Number(nextNet || 0);
+                              const fNum = Number(fees || 0);
+                              if (qNum > 0 && netNum > 0) {
+                                const grossNum = txType === "sell" ? netNum + fNum : Math.max(0, netNum - fNum);
+                                setGrossAmount(grossNum.toFixed(2));
+                                setUnitPrice((grossNum / qNum).toFixed(4));
+                              }
+                            }}
                             className="w-full ios-input px-3 py-2.5 text-[14px] tabular-nums disabled:opacity-45"
                           />
                         </div>

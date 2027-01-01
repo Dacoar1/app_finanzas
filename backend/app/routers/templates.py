@@ -7,7 +7,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from app.auth.security import get_current_user
+from app.config import Settings, get_settings
 from app.db import get_db
+from app.jobs.recurring import execute_recurring_template, next_execution_date_for_template
 from app.models import Asset, Template, Transaction, User
 from app.schemas import GenericMessage, TemplateCreate, TemplateOut, TemplateUpdate
 
@@ -15,6 +17,8 @@ router = APIRouter(prefix="/api/templates", tags=["templates"])
 
 
 def _is_due_this_month(tpl: Template, db: Session, today: date) -> bool:
+    if tpl.auto_execute:
+        return False
     if not tpl.reminder_enabled or not tpl.reminder_day_of_month:
         return False
     if today.day < tpl.reminder_day_of_month:
@@ -54,6 +58,10 @@ def _serialize_template(tpl: Template, db: Session, today: date) -> TemplateOut:
         default_fees_eur=tpl.default_fees_eur,
         reminder_day_of_month=tpl.reminder_day_of_month,
         reminder_enabled=tpl.reminder_enabled,
+        auto_execute=tpl.auto_execute,
+        shift_weekends=tpl.shift_weekends,
+        last_auto_executed_period=tpl.last_auto_executed_period,
+        next_execution_date=next_execution_date_for_template(tpl, today),
         last_used_at=tpl.last_used_at,
         is_due_this_month=_is_due_this_month(tpl, db, today),
     )
@@ -78,7 +86,7 @@ def due_reminders(
     rows = db.scalars(
         select(Template)
         .options(joinedload(Template.asset))
-        .where(Template.reminder_enabled.is_(True))
+        .where(Template.reminder_enabled.is_(True), Template.auto_execute.is_(False))
         .order_by(Template.reminder_day_of_month.asc())
     ).all()
     return [out for t in rows if (out := _serialize_template(t, db, today)).is_due_this_month]
@@ -94,6 +102,12 @@ def create_template(
     if not asset:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Activo no encontrado")
 
+    if payload.auto_execute and not payload.reminder_day_of_month:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Indica el día del mes (1-28) para las operaciones recurrentes automáticas",
+        )
+
     tpl = Template(
         name=payload.name.strip(),
         platform=payload.platform,
@@ -102,7 +116,9 @@ def create_template(
         default_amount_eur=payload.default_amount_eur,
         default_fees_eur=payload.default_fees_eur,
         reminder_day_of_month=payload.reminder_day_of_month,
-        reminder_enabled=payload.reminder_enabled,
+        reminder_enabled=payload.reminder_enabled or payload.auto_execute,
+        auto_execute=payload.auto_execute,
+        shift_weekends=payload.shift_weekends,
     )
     db.add(tpl)
     db.commit()
@@ -120,7 +136,7 @@ def update_template(
 ) -> TemplateOut:
     tpl = db.scalar(select(Template).options(joinedload(Template.asset)).where(Template.id == template_id))
     if not tpl:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Plantilla no encontrada")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Operación recurrente no encontrada")
 
     data = payload.model_dump(exclude_unset=True)
     if "asset_id" in data:
@@ -134,10 +150,36 @@ def update_template(
             val = val.strip()
         setattr(tpl, field, val)
 
+    if tpl.auto_execute and not tpl.reminder_day_of_month:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Indica el día del mes (1-28) para las operaciones recurrentes automáticas",
+        )
+
     db.add(tpl)
     db.commit()
     db.refresh(tpl)
     return _serialize_template(tpl, db, date.today())
+
+
+@router.post("/{template_id}/execute-now", response_model=GenericMessage)
+async def execute_template_now(
+    template_id: int,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    _user: User = Depends(get_current_user),
+) -> GenericMessage:
+    tpl = db.scalar(select(Template).options(joinedload(Template.asset)).where(Template.id == template_id))
+    if not tpl:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Operación recurrente no encontrada")
+
+    tx = await execute_recurring_template(db, tpl, settings, exec_date=date.today(), force=True)
+    if not tx:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No se pudo crear la operación")
+    return GenericMessage(
+        message="Operación creada (marcada como «Sin revisar» para ajustar participaciones reales).",
+        extra={"transaction_id": tx.id},
+    )
 
 
 @router.delete("/{template_id}", response_model=GenericMessage)
@@ -148,7 +190,7 @@ def delete_template(
 ) -> GenericMessage:
     tpl = db.get(Template, template_id)
     if not tpl:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Plantilla no encontrada")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Operación recurrente no encontrada")
     db.delete(tpl)
     db.commit()
-    return GenericMessage(message="Plantilla eliminada")
+    return GenericMessage(message="Operación recurrente eliminada")

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Bell, BellOff, BellRing, Download, KeyRound, LogOut, Play, Plus, Send, Trash2, X } from "lucide-react";
+import { Bell, BellOff, BellRing, CalendarClock, Download, Edit3, KeyRound, LogOut, Play, Plus, Send, Trash2, X } from "lucide-react";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useTheme, type ThemeMode } from "../context/ThemeContext";
@@ -50,15 +50,18 @@ export const MorePage: React.FC<MorePageProps> = ({
   const [cooldownH, setCooldownH] = useState("8");
   const [savingAlerts, setSavingAlerts] = useState(false);
 
-  // New template sheet
+  // Recurring operations / templates sheet
   const [tplOpen, setTplOpen] = useState(false);
+  const [editingTpl, setEditingTpl] = useState<Template | null>(null);
   const [name, setName] = useState("");
   const [platform, setPlatform] = useState<PlatformType>("trade_republic");
   const [assetId, setAssetId] = useState<number>(assets[0]?.id ?? 0);
-  const [defaultAmount, setDefaultAmount] = useState("100");
+  const [defaultAmount, setDefaultAmount] = useState("50");
   const [defaultFees, setDefaultFees] = useState("0");
   const [reminderEnabled, setReminderEnabled] = useState(true);
-  const [reminderDay, setReminderDay] = useState("5");
+  const [reminderDay, setReminderDay] = useState("2");
+  const [autoExecute, setAutoExecute] = useState(true);
+  const [shiftWeekends, setShiftWeekends] = useState(true);
 
   // Password change sheet
   const [pwdOpen, setPwdOpen] = useState(false);
@@ -220,28 +223,67 @@ export const MorePage: React.FC<MorePageProps> = ({
     }
   };
 
-  const handleCreateTemplate = async (e: React.FormEvent) => {
+  const openCreateTemplate = () => {
+    setEditingTpl(null);
+    setName("");
+    setPlatform("trade_republic");
+    setAssetId(assets[0]?.id ?? 0);
+    setDefaultAmount("50");
+    setDefaultFees("0");
+    setReminderEnabled(true);
+    setReminderDay("2");
+    setAutoExecute(true);
+    setShiftWeekends(true);
+    setTplOpen(true);
+  };
+
+  const openEditTemplate = (tpl: Template) => {
+    setEditingTpl(tpl);
+    setName(tpl.name);
+    setPlatform(tpl.platform);
+    setAssetId(tpl.asset_id);
+    setDefaultAmount(tpl.default_amount_eur);
+    setDefaultFees(tpl.default_fees_eur);
+    setReminderEnabled(tpl.reminder_enabled);
+    setReminderDay(String(tpl.reminder_day_of_month ?? 2));
+    setAutoExecute(tpl.auto_execute);
+    setShiftWeekends(tpl.shift_weekends);
+    setTplOpen(true);
+  };
+
+  const handleSaveTemplate = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiFetch("/api/templates", {
-      method: "POST",
-      body: JSON.stringify({
-        name,
-        platform,
-        asset_id: Number(assetId || assets[0]?.id),
-        tx_type: "buy",
-        default_amount_eur: defaultAmount || "0",
-        default_fees_eur: defaultFees || "0",
-        reminder_enabled: reminderEnabled,
-        reminder_day_of_month: reminderEnabled ? Number(reminderDay) : null,
-      }),
-    });
+    const payload = {
+      name,
+      platform,
+      asset_id: Number(assetId || assets[0]?.id),
+      tx_type: "buy",
+      default_amount_eur: defaultAmount || "0",
+      default_fees_eur: defaultFees || "0",
+      reminder_enabled: reminderEnabled || autoExecute,
+      reminder_day_of_month: reminderEnabled || autoExecute ? Number(reminderDay || 2) : null,
+      auto_execute: autoExecute,
+      shift_weekends: shiftWeekends,
+    };
+    if (editingTpl) {
+      await apiFetch(`/api/templates/${editingTpl.id}`, {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      });
+    } else {
+      await apiFetch("/api/templates", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    }
+    setEditingTpl(null);
     setName("");
     setTplOpen(false);
     onChanged();
   };
 
   const handleDeleteTemplate = async (id: number) => {
-    if (!confirm("¿Eliminar esta plantilla?")) return;
+    if (!confirm("¿Eliminar esta operación recurrente?")) return;
     await apiFetch(`/api/templates/${id}`, { method: "DELETE" });
     onChanged();
   };
@@ -459,18 +501,15 @@ export const MorePage: React.FC<MorePageProps> = ({
         </div>
       </section>
 
-      {/* Section 2: Recurring Templates */}
+      {/* Section 2: Recurring Operations */}
       <section className="space-y-2">
         <div className="flex items-center justify-between px-1">
           <h2 className="text-[12px] font-semibold uppercase tracking-wider text-[var(--label-tertiary)]">
-            Plantillas recurrentes
+            Operaciones recurrentes
           </h2>
           {assets.length > 0 && (
             <button
-              onClick={() => {
-                setAssetId(assets[0]?.id ?? 0);
-                setTplOpen(true);
-              }}
+              onClick={openCreateTemplate}
               className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--blue)] cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -481,7 +520,7 @@ export const MorePage: React.FC<MorePageProps> = ({
 
         {templates.length === 0 ? (
           <div className="ios-group p-5 text-[13px] text-[var(--label-secondary)]">
-            Crea una plantilla (ej. aportación mensual en Trade Republic) para registrar compras en 1 toque.
+            Programa aportaciones mensuales automáticas (como tu plan de ahorro en Trade Republic): el servidor crea la compra y te avisa para ajustar las participaciones reales.
           </div>
         ) : (
           <div className="ios-group ios-divider">
@@ -490,32 +529,55 @@ export const MorePage: React.FC<MorePageProps> = ({
                 <div className="min-w-0 flex-1">
                   <div className="text-[14px] font-semibold text-[var(--label-primary)] flex items-center gap-2">
                     <span className="truncate">{tpl.name}</span>
-                    {tpl.is_due_this_month && (
+                    {tpl.auto_execute ? (
                       <span className="px-2 py-0.5 rounded-full bg-[var(--pos-bg)] text-[var(--pos)] text-[10px] font-semibold shrink-0">
+                        Auto
+                      </span>
+                    ) : tpl.is_due_this_month ? (
+                      <span className="px-2 py-0.5 rounded-full bg-[var(--amber-bg)] text-[var(--amber)] text-[10px] font-semibold shrink-0">
                         Pendiente
                       </span>
-                    )}
+                    ) : null}
                   </div>
-                  <div className="text-[12px] text-[var(--label-secondary)] mt-0.5 tabular-nums">
+                  <div className="text-[12px] text-[var(--label-secondary)] mt-0.5 tabular-nums truncate">
                     {PLATFORM_LABELS[tpl.platform]} · {tpl.asset_name} · {formatEur(tpl.default_amount_eur, false)}
                   </div>
-                  {tpl.reminder_enabled && tpl.reminder_day_of_month && (
-                    <div className="text-[11px] text-[var(--label-tertiary)] mt-0.5 flex items-center gap-1">
-                      <Bell className="h-3 w-3" /> Día {tpl.reminder_day_of_month} de cada mes
+                  {tpl.auto_execute && tpl.reminder_day_of_month ? (
+                    <div className="text-[11px] text-[var(--label-tertiary)] mt-0.5 flex items-center gap-1 tabular-nums">
+                      <CalendarClock className="h-3 w-3 shrink-0" />
+                      <span>
+                        Día {tpl.reminder_day_of_month}
+                        {tpl.shift_weekends ? " (hábil)" : ""}
+                        {tpl.next_execution_date ? ` · Próx. ${formatDate(tpl.next_execution_date)}` : ""}
+                      </span>
                     </div>
-                  )}
+                  ) : tpl.reminder_enabled && tpl.reminder_day_of_month ? (
+                    <div className="text-[11px] text-[var(--label-tertiary)] mt-0.5 flex items-center gap-1">
+                      <Bell className="h-3 w-3" /> Recordatorio día {tpl.reminder_day_of_month}
+                    </div>
+                  ) : null}
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-1 shrink-0">
+                  {!tpl.auto_execute && (
+                    <button
+                      onClick={() => onUseTemplate(tpl)}
+                      className="px-3 py-1.5 ios-btn-primary text-[12px] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Play className="h-3 w-3" /> Usar
+                    </button>
+                  )}
                   <button
-                    onClick={() => onUseTemplate(tpl)}
-                    className="px-3 py-1.5 ios-btn-primary text-[12px] inline-flex items-center gap-1 cursor-pointer"
+                    onClick={() => openEditTemplate(tpl)}
+                    className="p-2 rounded-full text-[var(--label-tertiary)] hover:text-[var(--label-primary)] cursor-pointer"
+                    title="Editar"
                   >
-                    <Play className="h-3 w-3" /> Usar
+                    <Edit3 className="h-4 w-4" />
                   </button>
                   <button
                     onClick={() => void handleDeleteTemplate(tpl.id)}
                     className="p-2 rounded-full text-[var(--label-tertiary)] hover:text-[var(--neg)] cursor-pointer"
+                    title="Eliminar"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -624,7 +686,9 @@ export const MorePage: React.FC<MorePageProps> = ({
                 <div className="w-9 h-1 rounded-full bg-[var(--label-tertiary)]/50" />
               </div>
               <div className="flex items-center justify-between px-5 py-3.5 ios-hairline-b">
-                <h3 className="text-[16px] font-semibold text-[var(--label-primary)]">Nueva plantilla</h3>
+                <h3 className="text-[16px] font-semibold text-[var(--label-primary)]">
+                  {editingTpl ? "Editar operación recurrente" : "Nueva operación recurrente"}
+                </h3>
                 <button
                   onClick={() => setTplOpen(false)}
                   className="h-8 w-8 rounded-full bg-[var(--bg-chip)] flex items-center justify-center text-[var(--label-secondary)] cursor-pointer"
@@ -634,11 +698,11 @@ export const MorePage: React.FC<MorePageProps> = ({
               </div>
             </div>
             <div ref={scrollRef} data-modal-scroll="true" className="overflow-y-auto overscroll-contain no-scrollbar">
-              <form onSubmit={handleCreateTemplate} className="p-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] space-y-3.5">
+              <form onSubmit={handleSaveTemplate} className="p-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] space-y-3.5">
                 <input
                   type="text"
                   required
-                  placeholder="Nombre (ej. Aportación mensual Oro TR)"
+                  placeholder="Nombre (ej. Plan de ahorro Oro)"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="w-full ios-input px-3.5 py-2.5 text-[14px]"
@@ -667,45 +731,84 @@ export const MorePage: React.FC<MorePageProps> = ({
                   </select>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <input
-                    type="number"
-                    step="any"
-                    placeholder="Importe habitual (€)"
-                    value={defaultAmount}
-                    onChange={(e) => setDefaultAmount(e.target.value)}
-                    className="ios-input px-3 py-2.5 text-[14px]"
-                  />
-                  <input
-                    type="number"
-                    step="any"
-                    placeholder="Comisión (€)"
-                    value={defaultFees}
-                    onChange={(e) => setDefaultFees(e.target.value)}
-                    className="ios-input px-3 py-2.5 text-[14px]"
-                  />
+                  <div>
+                    <label className="block text-[11px] text-[var(--label-tertiary)] mb-1">Importe (€)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      required
+                      placeholder="50"
+                      value={defaultAmount}
+                      onChange={(e) => setDefaultAmount(e.target.value)}
+                      className="w-full ios-input px-3 py-2.5 text-[14px] tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-[var(--label-tertiary)] mb-1">Comisión (€)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      placeholder="0"
+                      value={defaultFees}
+                      onChange={(e) => setDefaultFees(e.target.value)}
+                      className="w-full ios-input px-3 py-2.5 text-[14px] tabular-nums"
+                    />
+                  </div>
                 </div>
-                <div className="flex items-center justify-between text-[13px] text-[var(--label-secondary)] py-1">
-                  <label className="flex items-center gap-2 cursor-pointer">
+
+                <div className="rounded-2xl bg-[var(--bg-input)] p-3.5 space-y-2.5">
+                  <label className="flex items-center justify-between gap-2 text-[13px] font-medium text-[var(--label-primary)] cursor-pointer">
+                    <span>Crear automáticamente y avisar por push</span>
                     <input
                       type="checkbox"
-                      checked={reminderEnabled}
-                      onChange={(e) => setReminderEnabled(e.target.checked)}
-                      className="accent-[var(--pos)]"
+                      checked={autoExecute}
+                      onChange={(e) => {
+                        setAutoExecute(e.target.checked);
+                        if (e.target.checked) setReminderEnabled(true);
+                      }}
+                      className="accent-[var(--pos)] h-4 w-4"
                     />
-                    Recordatorio mensual el día
                   </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={28}
-                    disabled={!reminderEnabled}
-                    value={reminderDay}
-                    onChange={(e) => setReminderDay(e.target.value)}
-                    className="w-16 ios-input px-2.5 py-1.5 text-center text-[14px] disabled:opacity-40"
-                  />
+
+                  <div className="flex items-center justify-between text-[13px] text-[var(--label-secondary)]">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      {!autoExecute && (
+                        <input
+                          type="checkbox"
+                          checked={reminderEnabled}
+                          onChange={(e) => setReminderEnabled(e.target.checked)}
+                          className="accent-[var(--pos)]"
+                        />
+                      )}
+                      <span>Ejecutar el día del mes</span>
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={28}
+                      required={autoExecute}
+                      disabled={!autoExecute && !reminderEnabled}
+                      value={reminderDay}
+                      onChange={(e) => setReminderDay(e.target.value)}
+                      className="w-16 ios-input px-2.5 py-1.5 text-center text-[14px] tabular-nums disabled:opacity-40"
+                    />
+                  </div>
+
+                  {autoExecute && (
+                    <label className="flex items-center gap-2 text-[12px] text-[var(--label-secondary)] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={shiftWeekends}
+                        onChange={(e) => setShiftWeekends(e.target.checked)}
+                        className="accent-[var(--pos)]"
+                      />
+                      <span>Si cae en fin de semana o festivo, pasar al siguiente día hábil</span>
+                    </label>
+                  )}
                 </div>
+
                 <button type="submit" className="w-full py-3.5 ios-btn-primary text-[15px] cursor-pointer">
-                  Guardar plantilla
+                  {editingTpl ? "Guardar cambios" : "Guardar operación recurrente"}
                 </button>
               </form>
             </div>
