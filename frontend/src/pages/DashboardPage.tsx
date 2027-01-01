@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Bell, CandlestickChart as CandleIcon, ChevronRight, RotateCcw, TrendingUp } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, YAxis } from "recharts";
 import { apiFetch } from "../api/client";
@@ -6,7 +6,7 @@ import { CandlestickChart, type CandleDatum } from "../components/CandlestickCha
 import { LotsModal } from "../components/LotsModal";
 import { usePrivacy } from "../context/PrivacyContext";
 import { useTheme } from "../context/ThemeContext";
-import { useChartViewport } from "../hooks/useChartViewport";
+import { computePresetStartIndex, useChartViewport } from "../hooks/useChartViewport";
 import type { DashboardSummary, HistoryPoint, Template } from "../types";
 import {
   formatDate,
@@ -65,17 +65,22 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
   const selectedKey = selectedAssetIds.slice().sort((a, b) => a - b).join(",");
   const clearScrub = useCallback(() => setScrubPoint(null), []);
+  const presetStartIdx = useMemo(
+    () => computePresetStartIndex(history.map((h) => h.date), range),
+    [history, range]
+  );
   const {
     containerRef: chartContainerRef,
     startIdx,
     endIdx,
-    isZoomed,
+    isModified,
+    isSubRange,
     isGesturing,
     resetZoom,
-  } = useChartViewport(history.length, `${range}|${selectedKey}`, clearScrub);
+  } = useChartViewport(history.length, presetStartIdx, `${range}|${selectedKey}`, clearScrub);
 
   useEffect(() => {
-    const params = new URLSearchParams({ range });
+    const params = new URLSearchParams({ range: "MAX" });
     if (selectedKey) params.set("asset_ids", selectedKey);
     apiFetch<HistoryPoint[]>(`/api/dashboard/history?${params.toString()}`)
       .then((pts) => {
@@ -83,7 +88,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         setScrubPoint(null);
       })
       .catch(() => setHistory([]));
-  }, [range, selectedKey, summary?.total_value_eur]);
+  }, [selectedKey, summary?.total_value_eur]);
 
   if (!summary) {
     return (
@@ -288,7 +293,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           onMouseLeave={() => setScrubPoint(null)}
           onTouchEnd={() => setScrubPoint(null)}
         >
-          {isZoomed && visibleChartData.length >= 2 && (
+          {isModified && visibleChartData.length >= 2 && (
             <button
               type="button"
               onClick={resetZoom}
@@ -344,7 +349,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                     <stop offset="100%" stopColor={strokeColor} stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <YAxis domain={isZoomed ? ["auto", "auto"] : [0, "auto"]} hide />
+                <YAxis domain={isSubRange ? ["auto", "auto"] : [0, "auto"]} hide />
                 <Tooltip
                   cursor={{
                     stroke: resolvedDark ? "rgba(255,255,255,0.25)" : "rgba(0,0,0,0.2)",
@@ -384,7 +389,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             return (
               <button
                 key={rk}
-                onClick={() => setRange(rk)}
+                onClick={() => {
+                  if (range === rk) {
+                    resetZoom();
+                  } else {
+                    setRange(rk);
+                  }
+                }}
                 className={`px-3 py-1.5 rounded-full text-[12px] font-semibold transition cursor-pointer ${
                   active
                     ? "bg-[var(--btn-solid-bg)] text-[var(--btn-solid-fg)]"

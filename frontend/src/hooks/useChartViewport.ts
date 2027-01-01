@@ -9,17 +9,56 @@ interface UseChartViewportResult {
   containerRef: RefObject<HTMLDivElement>;
   startIdx: number;
   endIdx: number;
-  isZoomed: boolean;
+  isModified: boolean;
+  isSubRange: boolean;
   isGesturing: boolean;
   resetZoom: () => void;
 }
 
 /**
+ * Computes the starting index in a chronological `dates` array ("YYYY-MM-DD")
+ * for a given preset range (`1M`, `3M`, `YTD`, `1A`, `3A`, `MAX`).
+ */
+export function computePresetStartIndex(dates: string[], rangeKey: string): number {
+  const n = dates.length;
+  if (n <= 2) return 0;
+  const rk = (rangeKey || "MAX").toUpperCase();
+  if (rk === "MAX" || rk === "ALL") return 0;
+
+  const lastStr = dates[n - 1];
+  const lastDate = new Date(`${lastStr}T12:00:00Z`);
+  if (Number.isNaN(lastDate.getTime())) return 0;
+
+  const cutoff = new Date(lastDate.getTime());
+  if (rk === "1M") {
+    cutoff.setUTCDate(cutoff.getUTCDate() - 30);
+  } else if (rk === "3M") {
+    cutoff.setUTCDate(cutoff.getUTCDate() - 90);
+  } else if (rk === "YTD") {
+    cutoff.setUTCMonth(0, 1);
+  } else if (rk === "1A" || rk === "1Y") {
+    cutoff.setUTCDate(cutoff.getUTCDate() - 365);
+  } else if (rk === "3A" || rk === "3Y") {
+    cutoff.setUTCDate(cutoff.getUTCDate() - 365 * 3);
+  } else {
+    return 0;
+  }
+
+  const cutoffIso = cutoff.toISOString().slice(0, 10);
+  const idx = dates.findIndex((d) => d >= cutoffIso);
+  if (idx <= 0) return 0;
+  // Ensure at least 2 points are visible
+  return Math.min(idx, Math.max(0, n - 2));
+}
+
+/**
  * Adds native 2-finger pinch-to-zoom + simultaneous 2-finger horizontal pan on mobile
- * (plus trackpad pinch & horizontal scroll pan on desktop) without breaking 1-finger price scrubbing.
+ * (plus trackpad pinch & horizontal scroll pan on desktop) over the full series,
+ * initialized at `[initialStartIdx, totalLength - 1]` so presets like `1M` can pan backwards!
  */
 export function useChartViewport(
   totalLength: number,
+  initialStartIdx: number,
   resetKey: string,
   onGestureStart?: () => void
 ): UseChartViewportResult {
@@ -28,23 +67,31 @@ export function useChartViewport(
   onGestureStartRef.current = onGestureStart;
 
   const maxIdx = Math.max(0, totalLength - 1);
-  const [view, setView] = useState<ViewportRange>({ start: 0, end: maxIdx });
+  const clampedInitStart = Math.max(0, Math.min(Math.max(0, maxIdx - 1), initialStartIdx));
+
+  const [view, setView] = useState<ViewportRange>({ start: clampedInitStart, end: maxIdx });
   const [isGesturing, setIsGesturing] = useState(false);
 
   const viewRef = useRef<ViewportRange>(view);
   viewRef.current = view;
   const totalRef = useRef<number>(totalLength);
   totalRef.current = totalLength;
+  const initStartRef = useRef<number>(clampedInitStart);
+  initStartRef.current = clampedInitStart;
 
-  // Reset viewport whenever data length or timeframe/asset selection changes
+  // Reset viewport to the preset window whenever data length, preset start, or selection changes
   useEffect(() => {
-    const next = { start: 0, end: Math.max(0, totalLength - 1) };
+    const end = Math.max(0, totalLength - 1);
+    const start = Math.max(0, Math.min(Math.max(0, end - 1), initialStartIdx));
+    const next = { start, end };
     viewRef.current = next;
     setView(next);
-  }, [totalLength, resetKey]);
+  }, [totalLength, initialStartIdx, resetKey]);
 
   const resetZoom = useCallback(() => {
-    const next = { start: 0, end: Math.max(0, totalRef.current - 1) };
+    const end = Math.max(0, totalRef.current - 1);
+    const start = Math.max(0, Math.min(Math.max(0, end - 1), initStartRef.current));
+    const next = { start, end };
     viewRef.current = next;
     setView(next);
   }, []);
@@ -141,7 +188,6 @@ export function useChartViewport(
     const handleTouchEnd = (e: TouchEvent) => {
       if (pinching && e.touches.length < 2) {
         pinching = false;
-        // Brief guard so lifting one finger slightly before the other doesn't flash a scrub dot
         cooldownTimer = window.setTimeout(() => {
           setIsGesturing(false);
           cooldownTimer = null;
@@ -157,7 +203,7 @@ export function useChartViewport(
 
       const cur = viewRef.current;
       const curSpan = cur.end - cur.start;
-      const zoomed = cur.start > 0.5 || cur.end < limit - 0.5;
+      const canPan = cur.start > 0.5 || cur.end < limit - 0.5;
 
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
@@ -182,7 +228,7 @@ export function useChartViewport(
         const next = { start: newStart, end: newEnd };
         viewRef.current = next;
         setView(next);
-      } else if (zoomed && Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 1) {
+      } else if (canPan && Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 1) {
         e.preventDefault();
         onGestureStartRef.current?.();
         const rect = el.getBoundingClientRect();
@@ -221,7 +267,10 @@ export function useChartViewport(
 
   const startIdx = Math.max(0, Math.min(maxIdx, Math.floor(view.start)));
   const endIdx = Math.max(startIdx, Math.min(maxIdx, Math.ceil(view.end)));
-  const isZoomed = totalLength >= 4 && (startIdx > 0 || endIdx < maxIdx);
+  const isSubRange = totalLength >= 4 && (startIdx > 0 || endIdx < maxIdx);
+  const isModified =
+    totalLength >= 4 &&
+    (Math.abs(startIdx - clampedInitStart) >= 2 || Math.abs(endIdx - maxIdx) >= 2);
 
-  return { containerRef, startIdx, endIdx, isZoomed, isGesturing, resetZoom };
+  return { containerRef, startIdx, endIdx, isModified, isSubRange, isGesturing, resetZoom };
 }

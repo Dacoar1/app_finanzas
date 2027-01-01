@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { CandlestickChart as CandleIcon, RotateCcw, TrendingUp, X } from "lucide-react";
 import { Area, AreaChart, ReferenceLine, ResponsiveContainer, Tooltip, YAxis } from "recharts";
 import { apiFetch } from "../api/client";
@@ -6,7 +6,7 @@ import { CandlestickChart, type CandleDatum } from "./CandlestickChart";
 import { usePrivacy } from "../context/PrivacyContext";
 import { useTheme } from "../context/ThemeContext";
 import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
-import { useChartViewport } from "../hooks/useChartViewport";
+import { computePresetStartIndex, useChartViewport } from "../hooks/useChartViewport";
 import { useSheetSwipeDismiss } from "../hooks/useSheetSwipeDismiss";
 import type { AssetLotsDetail, AssetPriceHistory } from "../types";
 import { formatDate, formatEur, formatPct, formatQty, PLATFORM_LABELS, toNum } from "../utils/format";
@@ -43,14 +43,20 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
     onClose
   );
   const clearScrub = useCallback(() => setScrub(null), []);
+  // Fetch full 1A daily series for 1M/3M/YTD/1A so user can pan backwards across the entire year at daily resolution
+  const fetchRange = range === "3A" || range === "MAX" ? range : "1A";
+  const presetStartIdx = useMemo(
+    () => computePresetStartIndex((priceHist?.points ?? []).map((p) => p.date), range),
+    [priceHist, range]
+  );
   const {
     containerRef: chartContainerRef,
     startIdx,
     endIdx,
-    isZoomed,
+    isModified,
     isGesturing,
     resetZoom,
-  } = useChartViewport(priceHist?.points.length ?? 0, `${assetId ?? 0}|${range}`, clearScrub);
+  } = useChartViewport(priceHist?.points.length ?? 0, presetStartIdx, `${assetId ?? 0}|${range}`, clearScrub);
 
   useEffect(() => {
     if (!assetId) return;
@@ -67,11 +73,11 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
     if (!assetId) return;
     setLoadingChart(true);
     setScrub(null);
-    apiFetch<AssetPriceHistory>(`/api/assets/${assetId}/price-history?range=${range}`)
+    apiFetch<AssetPriceHistory>(`/api/assets/${assetId}/price-history?range=${fetchRange}`)
       .then(setPriceHist)
       .catch(() => setPriceHist(null))
       .finally(() => setLoadingChart(false));
-  }, [assetId, range]);
+  }, [assetId, fetchRange]);
 
   if (!assetId) return null;
 
@@ -113,23 +119,39 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
   const totalOpenCost = (detail?.open_lots ?? []).reduce((a, l) => a + toNum(l.cost_eur), 0);
   const avgBuyPrice = totalOpenQty > 0 && totalOpenCost > 0 ? totalOpenCost / totalOpenQty : null;
 
-  const firstPrice = chartData.length >= 2 ? chartData[0].price : null;
+  const firstPrice = visibleChartData.length >= 2 ? visibleChartData[0].price : null;
+  const lastVisiblePrice =
+    visibleChartData.length >= 1 ? visibleChartData[visibleChartData.length - 1].price : null;
   const displayPrice = scrub
     ? scrub.price
+    : isModified && lastVisiblePrice !== null
+    ? lastVisiblePrice
     : priceHist?.current_price_eur
     ? toNum(priceHist.current_price_eur)
-    : null;
+    : lastVisiblePrice;
   const displayDelta =
-    scrub && firstPrice !== null
-      ? scrub.price - firstPrice
+    firstPrice !== null && displayPrice !== null
+      ? displayPrice - firstPrice
       : priceHist?.change_eur !== null && priceHist?.change_eur !== undefined
       ? toNum(priceHist.change_eur)
       : null;
   const displayDeltaPct =
-    scrub && firstPrice && firstPrice > 0
-      ? ((scrub.price - firstPrice) / firstPrice) * 100
+    firstPrice !== null && firstPrice > 0 && displayPrice !== null
+      ? ((displayPrice - firstPrice) / firstPrice) * 100
       : priceHist?.change_pct !== null && priceHist?.change_pct !== undefined
       ? toNum(priceHist.change_pct)
+      : null;
+  const visibleLow =
+    visibleChartData.length > 0
+      ? Math.min(...visibleChartData.map((p) => p.low))
+      : priceHist?.period_low_eur
+      ? toNum(priceHist.period_low_eur)
+      : null;
+  const visibleHigh =
+    visibleChartData.length > 0
+      ? Math.max(...visibleChartData.map((p) => p.high))
+      : priceHist?.period_high_eur
+      ? toNum(priceHist.period_high_eur)
       : null;
 
   const isPositive = displayDelta === null ? true : displayDelta >= 0;
@@ -350,8 +372,8 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
                 )}
               </div>
               <div className="h-[16px] text-[var(--label-tertiary)] whitespace-nowrap overflow-hidden">
-                {priceHist?.period_low_eur && priceHist?.period_high_eur
-                  ? `Mín ${formatEur(priceHist.period_low_eur, false)} · Máx ${formatEur(priceHist.period_high_eur, false)}`
+                {visibleLow !== null && visibleHigh !== null
+                  ? `Mín ${formatEur(visibleLow, false)} · Máx ${formatEur(visibleHigh, false)}`
                   : "\u00A0"}
               </div>
             </div>
@@ -365,7 +387,7 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
               onMouseLeave={() => setScrub(null)}
               onTouchEnd={() => setScrub(null)}
             >
-              {isZoomed && visibleChartData.length >= 2 && (
+              {isModified && visibleChartData.length >= 2 && (
                 <button
                   type="button"
                   onClick={resetZoom}
@@ -465,7 +487,13 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
               {["1M", "3M", "YTD", "1A", "3A", "MAX"].map((rk) => (
                 <button
                   key={rk}
-                  onClick={() => setRange(rk)}
+                  onClick={() => {
+                    if (range === rk) {
+                      resetZoom();
+                    } else {
+                      setRange(rk);
+                    }
+                  }}
                   className={`px-3 py-1 rounded-full text-[12px] font-semibold transition cursor-pointer ${
                     range === rk
                       ? "bg-[var(--btn-solid-bg)] text-[var(--btn-solid-fg)]"
