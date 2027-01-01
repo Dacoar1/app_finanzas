@@ -25,7 +25,17 @@ function monogram(name: string, assetClass: string): string {
   return name.slice(0, 3).toUpperCase();
 }
 
-type BuiltinKind = "btc" | "eth" | "sol" | "cro" | "gold" | "world" | "emerging" | "anthropic" | null;
+type BuiltinKind =
+  | "btc"
+  | "eth"
+  | "sol"
+  | "cro"
+  | "gold"
+  | "world"
+  | "emerging"
+  | "nvidia"
+  | "anthropic"
+  | null;
 
 function detectBuiltinKind(
   name: string,
@@ -36,7 +46,11 @@ function detectBuiltinKind(
 ): BuiltinKind {
   if (iconUrl?.startsWith("preset:")) {
     const key = iconUrl.slice(7).toLowerCase() as BuiltinKind;
-    if (["btc", "eth", "sol", "cro", "gold", "world", "emerging", "anthropic"].includes(key || "")) {
+    if (
+      ["btc", "eth", "sol", "cro", "gold", "world", "emerging", "nvidia", "anthropic"].includes(
+        key || ""
+      )
+    ) {
       return key;
     }
   }
@@ -65,7 +79,10 @@ function detectBuiltinKind(
     return "gold";
   }
 
-  // Anthropic (private/recent IPO fallback)
+  // Official monochrome brand marks for key stocks
+  if (code === "US67066G1040" || sym === "NVDA" || sym === "NVD.DE" || n.includes("nvidia")) {
+    return "nvidia";
+  }
   if (code === "US03703U1079" || n.includes("anthropic")) {
     return "anthropic";
   }
@@ -88,122 +105,119 @@ function detectBuiltinKind(
   return null;
 }
 
+/**
+ * Minimalist stylized world map highlighting either Developed Markets (MSCI World)
+ * or Emerging Markets in clean monochrome `currentColor`.
+ */
+const MinimalWorldMapSvg: React.FC<{ highlight: "developed" | "emerging" }> = ({ highlight }) => {
+  const devOp = highlight === "developed" ? 0.95 : 0.2;
+  const emOp = highlight === "emerging" ? 0.95 : 0.2;
+
+  return (
+    <svg viewBox="0 0 64 64" className="h-[78%] w-[78%]" fill="currentColor" aria-hidden="true">
+      {/* === DEVELOPED MARKETS: North America, Western Europe, Japan, Australia === */}
+      <g opacity={devOp}>
+        {/* North America */}
+        <path d="M8 21.5 L12.5 18.5 L19.5 18.5 L24 21 L22 25 L23.5 27.5 L19.5 30 L17 33 L15 31.5 L14 28.5 L10 26.5 Z" />
+        {/* Greenland */}
+        <path d="M23 14.5 L27.5 14 L28 17.5 L24.5 18 Z" />
+        {/* Europe */}
+        <path d="M29.5 20.5 L33.5 17.5 L38 19 L37.5 23.5 L35.5 26.5 L32 27.5 L29.5 25.5 Z" />
+        {/* Japan */}
+        <path d="M53.5 24.5 L55.5 26.5 L54 29.5 L52.5 28 Z" />
+        {/* Australia */}
+        <path d="M46.5 40.5 L52.5 39.5 L55 43.5 L52.5 47 L47.5 46.5 L45.5 43.5 Z" />
+      </g>
+
+      {/* === EMERGING MARKETS: Latin America, Africa, China/India/SE Asia === */}
+      <g opacity={emOp}>
+        {/* South America */}
+        <path d="M19 34.5 L23.5 34.5 L27.5 38.5 L26 44 L22.5 49.5 L20.5 48.5 L20 42.5 L18 38 Z" />
+        {/* Africa */}
+        <path d="M29.5 29.5 L35.5 29 L39.5 32.5 L40 37.5 L37 43 L34.5 47.5 L32 45.5 L31.5 39.5 L28.5 35.5 Z" />
+        {/* Emerging Asia (China, India, Middle East, SE Asia) */}
+        <path d="M38.5 21 L47 19.5 L53 22 L51.5 27.5 L49.5 32.5 L46.5 34.5 L45 31.5 L42.5 35 L40 31.5 L38 27.5 Z" />
+        {/* Indonesia / SE Islands */}
+        <path d="M45.5 36.5 L50.5 37 L50 38.5 L45.5 38 Z" />
+      </g>
+    </svg>
+  );
+};
+
 const BuiltinSvg: React.FC<{ kind: Exclude<BuiltinKind, null> }> = ({ kind }) => {
   switch (kind) {
     case "btc":
       return (
-        <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
-          <circle cx="32" cy="32" r="32" fill="#F7931A" />
-          <path
-            d="M44.7 28.4c.6-4.1-2.5-6.3-6.8-7.8l1.4-5.6-3.4-.8-1.4 5.4c-.9-.2-1.8-.4-2.7-.6l1.4-5.5-3.4-.8-1.4 5.6c-.7-.2-1.5-.3-2.2-.5l-4.7-1.2-.9 3.6s2.5.6 2.5.6c1.4.3 1.6 1.3 1.6 2l-1.6 6.4c.1 0 .2.1.3.1l-.3-.1-2.2 9c-.2.4-.6 1.1-1.6.8 0 0-2.5-.6-2.5-.6l-1.7 3.9 4.4 1.1c.8.2 1.6.4 2.4.6l-1.4 5.7 3.4.8 1.4-5.6c.9.3 1.8.5 2.7.7l-1.4 5.5 3.4.8 1.4-5.6c5.8 1.1 10.2.7 12-4.6 1.5-4.3-.1-6.7-3.1-8.3 2.2-.5 3.9-2 4.3-5zm-7.8 10.9c-1.1 4.3-8.2 2-10.6 1.4l1.9-7.6c2.3.6 9.8 1.7 8.7 6.2zm1.1-11c-1 3.9-7 1.9-8.9 1.4l1.7-6.9c1.9.5 8.2 1.4 7.2 5.5z"
-            fill="#FFFFFF"
-          />
+        <svg viewBox="0 0 64 64" className="h-[68%] w-[68%]" fill="currentColor" aria-hidden="true">
+          <path d="M44.7 28.4c.6-4.1-2.5-6.3-6.8-7.8l1.4-5.6-3.4-.8-1.4 5.4c-.9-.2-1.8-.4-2.7-.6l1.4-5.5-3.4-.8-1.4 5.6c-.7-.2-1.5-.3-2.2-.5l-4.7-1.2-.9 3.6s2.5.6 2.5.6c1.4.3 1.6 1.3 1.6 2l-1.6 6.4c.1 0 .2.1.3.1l-.3-.1-2.2 9c-.2.4-.6 1.1-1.6.8 0 0-2.5-.6-2.5-.6l-1.7 3.9 4.4 1.1c.8.2 1.6.4 2.4.6l-1.4 5.7 3.4.8 1.4-5.6c.9.3 1.8.5 2.7.7l-1.4 5.5 3.4.8 1.4-5.6c5.8 1.1 10.2.7 12-4.6 1.5-4.3-.1-6.7-3.1-8.3 2.2-.5 3.9-2 4.3-5zm-7.8 10.9c-1.1 4.3-8.2 2-10.6 1.4l1.9-7.6c2.3.6 9.8 1.7 8.7 6.2zm1.1-11c-1 3.9-7 1.9-8.9 1.4l1.7-6.9c1.9.5 8.2 1.4 7.2 5.5z" />
         </svg>
       );
 
     case "eth":
       return (
-        <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
-          <circle cx="32" cy="32" r="32" fill="#627EEA" />
-          <polygon points="32,12 31.7,13 31.7,39.2 32,39.5 44,32.4" fill="#FFFFFF" fillOpacity="0.92" />
-          <polygon points="32,12 20,32.4 32,39.5 32,26.8" fill="#FFFFFF" />
-          <polygon points="32,42 31.8,42.2 31.8,51.6 32,52.2 44,34.9" fill="#FFFFFF" fillOpacity="0.92" />
-          <polygon points="32,52.2 32,42 20,34.9" fill="#FFFFFF" />
+        <svg viewBox="0 0 64 64" className="h-[64%] w-[64%]" fill="currentColor" aria-hidden="true">
+          <polygon points="32,10 31.7,11 31.7,39.2 32,39.5 45,31.8" fillOpacity="0.65" />
+          <polygon points="32,10 19,31.8 32,39.5 32,26" />
+          <polygon points="32,42.5 31.8,42.7 31.8,53.2 32,54 45,35" fillOpacity="0.65" />
+          <polygon points="32,54 32,42.5 19,35" />
         </svg>
       );
 
     case "sol":
       return (
-        <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
-          <defs>
-            <linearGradient id="solGrad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#00FFA3" />
-              <stop offset="100%" stopColor="#DC1FFF" />
-            </linearGradient>
-          </defs>
-          <circle cx="32" cy="32" r="32" fill="#121216" />
-          <path d="M20 40.5a1.5 1.5 0 0 1 1.1-.5h24.5a.8.8 0 0 1 .5 1.3l-4.2 4.2a1.5 1.5 0 0 1-1.1.5H16.3a.8.8 0 0 1-.5-1.3l4.2-4.2z" fill="url(#solGrad)" />
-          <path d="M20 18.5a1.5 1.5 0 0 1 1.1-.5h24.5a.8.8 0 0 1 .5 1.3l-4.2 4.2a1.5 1.5 0 0 1-1.1.5H16.3a.8.8 0 0 1-.5-1.3l4.2-4.2z" fill="url(#solGrad)" />
-          <path d="M41.9 29.5a1.5 1.5 0 0 0-1.1-.5H16.3a.8.8 0 0 0-.5 1.3l4.2 4.2a1.5 1.5 0 0 0 1.1.5h24.5a.8.8 0 0 0 .5-1.3l-4.2-4.2z" fill="url(#solGrad)" />
+        <svg viewBox="0 0 64 64" className="h-[58%] w-[58%]" fill="currentColor" aria-hidden="true">
+          <path d="M18 41.5a1.5 1.5 0 0 1 1.1-.5h28a.8.8 0 0 1 .5 1.3l-4.5 4.5a1.5 1.5 0 0 1-1.1.5h-28a.8.8 0 0 1-.5-1.3l4.5-4.5z" />
+          <path d="M18 17.5a1.5 1.5 0 0 1 1.1-.5h28a.8.8 0 0 1 .5 1.3l-4.5 4.5a1.5 1.5 0 0 1-1.1.5h-28a.8.8 0 0 1-.5-1.3l4.5-4.5z" />
+          <path d="M44.9 29.5a1.5 1.5 0 0 0-1.1-.5h-28a.8.8 0 0 0-.5 1.3l4.5 4.5a1.5 1.5 0 0 0 1.1.5h28a.8.8 0 0 0 .5-1.3l-4.5-4.5z" fillOpacity="0.7" />
         </svg>
       );
 
     case "cro":
       return (
-        <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
-          <circle cx="32" cy="32" r="32" fill="#002D74" />
-          <polygon points="32,14 48,23 48,41 32,50 16,41 16,23" fill="none" stroke="#FFFFFF" strokeWidth="3.5" />
-          <polygon points="32,22 40,26.8 40,37.2 32,42 24,37.2 24,26.8" fill="#FFFFFF" />
+        <svg viewBox="0 0 64 64" className="h-[60%] w-[60%]" aria-hidden="true">
+          <polygon points="32,12 49,22 49,42 32,52 15,42 15,22" fill="none" stroke="currentColor" strokeWidth="4" />
+          <polygon points="32,22 40.5,27 40.5,37 32,42 23.5,37 23.5,27" fill="currentColor" />
         </svg>
       );
 
     case "gold":
       return (
-        <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
-          <defs>
-            <linearGradient id="goldBg" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#F5D36C" />
-              <stop offset="55%" stopColor="#D4A024" />
-              <stop offset="100%" stopColor="#9A6B0C" />
-            </linearGradient>
-            <linearGradient id="goldBar" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#FFF7D6" />
-              <stop offset="100%" stopColor="#F2C94C" />
-            </linearGradient>
-          </defs>
-          <circle cx="32" cy="32" r="32" fill="url(#goldBg)" />
-          {/* Two stacked beveled gold bullion bars */}
-          <path d="M15 43 L20 33 H44 L49 43 Z" fill="url(#goldBar)" />
-          <path d="M21 31 L25 22 H39 L43 31 Z" fill="#FFFDF2" fillOpacity="0.95" />
-          <path d="M22 36 H42" stroke="#B7810E" strokeWidth="1.4" strokeOpacity="0.45" strokeLinecap="round" />
+        <svg
+          viewBox="0 0 64 64"
+          className="h-[64%] w-[64%]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3.2"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          {/* Minimalist architectural stacked gold bars */}
+          <path d="M12 44 L17.5 33 H46.5 L52 44 Z" fill="currentColor" fillOpacity="0.16" />
+          <path d="M19.5 33 L24 22 H40 L44.5 33" />
+          <line x1="25" y1="38.5" x2="39" y2="38.5" strokeWidth="2.4" strokeOpacity="0.65" />
         </svg>
       );
 
-    case "world":
+    case "nvidia":
       return (
-        <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
-          <defs>
-            <linearGradient id="worldBg" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#2563EB" />
-              <stop offset="100%" stopColor="#1E3A8A" />
-            </linearGradient>
-          </defs>
-          <circle cx="32" cy="32" r="32" fill="url(#worldBg)" />
-          <g fill="none" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round">
-            <circle cx="32" cy="32" r="15.5" />
-            <ellipse cx="32" cy="32" rx="7.2" ry="15.5" />
-            <line x1="16.5" y1="32" x2="47.5" y2="32" />
-            <path d="M19.5 24.5 Q32 28 44.5 24.5" />
-            <path d="M19.5 39.5 Q32 36 44.5 39.5" />
-          </g>
-        </svg>
-      );
-
-    case "emerging":
-      return (
-        <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
-          <defs>
-            <linearGradient id="emBg" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#10B981" />
-              <stop offset="100%" stopColor="#047857" />
-            </linearGradient>
-          </defs>
-          <circle cx="32" cy="32" r="32" fill="url(#emBg)" />
-          <g fill="#FFFFFF">
-            <rect x="17" y="36" width="6.5" height="11" rx="2" fillOpacity="0.72" />
-            <rect x="28.75" y="28" width="6.5" height="19" rx="2" fillOpacity="0.88" />
-            <rect x="40.5" y="18" width="6.5" height="29" rx="2" />
-          </g>
+        <svg viewBox="0 0 24 24" className="h-[62%] w-[62%]" fill="currentColor" aria-hidden="true">
+          <path d="M8.948 8.798v-1.43a6.7 6.7 0 0 1 .424-.018c3.922-.124 6.493 3.374 6.493 3.374s-2.774 3.851-5.75 3.851c-.398 0-.787-.062-1.158-.185v-4.346c1.528.185 1.837.857 2.747 2.385l2.04-1.714s-1.492-1.952-4-1.952a6.016 6.016 0 0 0-.796.035m0-4.735v2.138l.424-.027c5.45-.185 9.01 4.47 9.01 4.47s-4.08 4.964-8.33 4.964c-.37 0-.733-.035-1.095-.097v1.325c.3.035.61.062.91.062 3.957 0 6.82-2.023 9.593-4.408.459.371 2.34 1.263 2.73 1.652-2.633 2.208-8.772 3.984-12.253 3.984-.335 0-.653-.018-.971-.053v1.864H24V4.063zm0 10.326v1.131c-3.657-.654-4.673-4.46-4.673-4.46s1.758-1.944 4.673-2.262v1.237H8.94c-1.528-.186-2.73 1.245-2.73 1.245s.68 2.412 2.739 3.11M2.456 10.9s2.164-3.197 6.5-3.533V6.201C4.153 6.59 0 10.653 0 10.653s2.35 6.802 8.948 7.42v-1.237c-4.84-.6-6.492-5.936-6.492-5.936z" />
         </svg>
       );
 
     case "anthropic":
       return (
-        <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
-          <circle cx="32" cy="32" r="32" fill="#D97757" />
-          <path d="M36.5 18h5.2l9.3 28h-5.2l-9.3-28zm-13.2 0h5.4l9.3 28h-5.3l-1.9-6.2h-9.7l-1.9 6.2h-5.2l9.3-28zm.3 17.2h6.8l-3.4-11-3.4 11z" fill="#FFFFFF" />
+        <svg viewBox="0 0 64 64" className="h-[58%] w-[58%]" fill="currentColor" aria-hidden="true">
+          <path d="M36.5 16h5.6l10 32h-5.6l-10-32zm-14.2 0h5.8l10 32h-5.7l-2.1-7H19.9l-2.1 7h-5.6l10.1-32zm.3 19.4h7.4l-3.7-12.4-3.7 12.4z" />
         </svg>
       );
+
+    case "world":
+      return <MinimalWorldMapSvg highlight="developed" />;
+
+    case "emerging":
+      return <MinimalWorldMapSvg highlight="emerging" />;
   }
 };
 
@@ -226,7 +240,7 @@ export const AssetIcon: React.FC<AssetIconProps> = ({
     ? null
     : detectBuiltinKind(name, assetClass, isin, quoteSymbol, iconUrl);
 
-  // Automatic real company/issuer SVG logo by ISIN via Parqet CDN (works for NVIDIA, Coca-Cola, Bayer, Apple, etc.)
+  // Automatic real company SVG logo by ISIN via Parqet CDN (rendered in subtle monochrome for cohesion)
   const autoRemoteUrl =
     !customHttpUrl && !builtinKind && isin && isin.trim().length >= 10
       ? `https://assets.parqet.com/logos/isin/${encodeURIComponent(isin.trim().toUpperCase())}`
@@ -243,7 +257,7 @@ export const AssetIcon: React.FC<AssetIconProps> = ({
   if (resolvedImgUrl && !imgFailed) {
     return (
       <div
-        className={`${sizeCls} rounded-full overflow-hidden bg-[var(--bg-chip)] ring-1 ring-black/8 dark:ring-white/12 shrink-0 flex items-center justify-center`}
+        className={`${sizeCls} rounded-full overflow-hidden bg-[var(--bg-chip)] ring-1 ring-[var(--sep)] shrink-0 flex items-center justify-center`}
       >
         <img
           src={resolvedImgUrl}
@@ -252,7 +266,7 @@ export const AssetIcon: React.FC<AssetIconProps> = ({
           decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
-          className="h-full w-full object-cover"
+          className={`h-full w-full object-cover ${customHttpUrl ? "" : "grayscale contrast-125"}`}
         />
       </div>
     );
@@ -261,7 +275,7 @@ export const AssetIcon: React.FC<AssetIconProps> = ({
   if (builtinKind) {
     return (
       <div
-        className={`${sizeCls} rounded-full overflow-hidden ring-1 ring-black/8 dark:ring-white/12 shrink-0 flex items-center justify-center`}
+        className={`${sizeCls} rounded-full overflow-hidden bg-[var(--bg-chip)] text-[var(--label-primary)] ring-1 ring-[var(--sep)] shrink-0 flex items-center justify-center`}
       >
         <BuiltinSvg kind={builtinKind} />
       </div>
@@ -270,7 +284,7 @@ export const AssetIcon: React.FC<AssetIconProps> = ({
 
   return (
     <div
-      className={`${sizeCls} rounded-full bg-[var(--bg-chip)] flex items-center justify-center font-bold tracking-tight text-[var(--label-primary)] shrink-0`}
+      className={`${sizeCls} rounded-full bg-[var(--bg-chip)] ring-1 ring-[var(--sep)] flex items-center justify-center font-bold tracking-tight text-[var(--label-primary)] shrink-0`}
     >
       {monogram(name, assetClass)}
     </div>
