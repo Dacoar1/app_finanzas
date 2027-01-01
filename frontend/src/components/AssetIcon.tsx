@@ -136,77 +136,11 @@ const MinimalWorldMapSvg: React.FC<{ highlight: "developed" | "emerging" }> = ({
 };
 
 /**
- * Single beveled 3D gold ingot bar viewed from slightly above.
- */
-const BullionBar: React.FC<{ cx: number; topY: number }> = ({ cx, topY }) => {
-  const botY = topY + 16;
-  const tl = `${cx - 9.5},${topY}`;
-  const tr = `${cx + 9.5},${topY}`;
-  const br = `${cx + 13.5},${botY}`;
-  const bl = `${cx - 13.5},${botY}`;
-
-  const itl = `${cx - 7},${topY + 2.6}`;
-  const itr = `${cx + 7},${topY + 2.6}`;
-  const ibr = `${cx + 9.5},${topY + 10.6}`;
-  const ibl = `${cx - 9.5},${topY + 10.6}`;
-
-  return (
-    <g>
-      {/* Top highlight bevel */}
-      <polygon points={`${tl} ${tr} ${itr} ${itl}`} fill="#FFF3B8" />
-      {/* Flat metallic top face */}
-      <polygon points={`${itl} ${itr} ${ibr} ${ibl}`} fill="url(#auFace)" />
-      {/* Left sloped bevel */}
-      <polygon points={`${tl} ${itl} ${ibl} ${bl}`} fill="url(#auLeft)" />
-      {/* Right shaded bevel */}
-      <polygon points={`${tr} ${br} ${ibr} ${itr}`} fill="url(#auRight)" />
-      {/* Front sloped bevel */}
-      <polygon points={`${ibl} ${ibr} ${br} ${bl}`} fill="url(#auFront)" />
-      {/* Specular shine across the top ridge */}
-      <line
-        x1={cx - 5.5}
-        y1={topY + 4.4}
-        x2={cx + 5.5}
-        y2={topY + 4.4}
-        stroke="#FFFDF0"
-        strokeWidth="1.2"
-        strokeOpacity="0.85"
-        strokeLinecap="round"
-      />
-    </g>
-  );
-};
-
-/**
- * Clean, immediately recognizable 3-bar stacked 3D metallic gold bullion icon (no circle/ball).
+ * Clean flat minimalist gold bullion bars icon (Material Design `mdi:gold`).
  */
 const GoldBullionSvg: React.FC = () => (
-  <svg viewBox="0 0 64 64" className="h-[92%] w-[92%]" aria-hidden="true">
-    <defs>
-      <linearGradient id="auFace" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stopColor="#FFE584" />
-        <stop offset="55%" stopColor="#F2BE38" />
-        <stop offset="100%" stopColor="#D49514" />
-      </linearGradient>
-      <linearGradient id="auLeft" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#F5C74C" />
-        <stop offset="100%" stopColor="#C48610" />
-      </linearGradient>
-      <linearGradient id="auRight" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#B87A0B" />
-        <stop offset="100%" stopColor="#7A4E04" />
-      </linearGradient>
-      <linearGradient id="auFront" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#D99A18" />
-        <stop offset="100%" stopColor="#945F06" />
-      </linearGradient>
-    </defs>
-
-    {/* Bottom row: two side-by-side bullion bars */}
-    <BullionBar cx={17.5} topY={34} />
-    <BullionBar cx={46.5} topY={34} />
-    {/* Top bar centered in a classic bullion pyramid */}
-    <BullionBar cx={32} topY={15.5} />
+  <svg viewBox="0 0 24 24" className="h-[80%] w-[80%]" fill="#E0AC28" aria-hidden="true">
+    <path d="m1 22 1.5-5h7l1.5 5zm12 0 1.5-5h7l1.5 5zm-7-7 1.5-5h7l1.5 5zm17-8.95-3.86 1.09L18.05 11l-1.09-3.86-3.86-1.09 3.86-1.09 1.09-3.86 1.09 3.86z" />
   </svg>
 );
 
