@@ -1,11 +1,12 @@
-import React, { useEffect, useState } from "react";
-import { CandlestickChart as CandleIcon, TrendingUp, X } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { CandlestickChart as CandleIcon, RotateCcw, TrendingUp, X } from "lucide-react";
 import { Area, AreaChart, ReferenceLine, ResponsiveContainer, Tooltip, YAxis } from "recharts";
 import { apiFetch } from "../api/client";
 import { CandlestickChart, type CandleDatum } from "./CandlestickChart";
 import { usePrivacy } from "../context/PrivacyContext";
 import { useTheme } from "../context/ThemeContext";
 import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
+import { useChartViewport } from "../hooks/useChartViewport";
 import { useSheetSwipeDismiss } from "../hooks/useSheetSwipeDismiss";
 import type { AssetLotsDetail, AssetPriceHistory } from "../types";
 import { formatDate, formatEur, formatPct, formatQty, PLATFORM_LABELS, toNum } from "../utils/format";
@@ -41,6 +42,15 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
     Boolean(assetId),
     onClose
   );
+  const clearScrub = useCallback(() => setScrub(null), []);
+  const {
+    containerRef: chartContainerRef,
+    startIdx,
+    endIdx,
+    isZoomed,
+    isGesturing,
+    resetZoom,
+  } = useChartViewport(priceHist?.points.length ?? 0, `${assetId ?? 0}|${range}`, clearScrub);
 
   useEffect(() => {
     if (!assetId) return;
@@ -95,7 +105,9 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
     sellAmount: p.sellAmount,
   }));
 
-  const hasAnyTradeMarkers = chartData.some((p) => p.buyCount > 0 || p.sellCount > 0);
+  const visibleChartData = chartData.slice(startIdx, endIdx + 1);
+  const visibleCandleData = candleData.slice(startIdx, endIdx + 1);
+  const hasAnyTradeMarkers = visibleChartData.some((p) => p.buyCount > 0 || p.sellCount > 0);
 
   const totalOpenQty = (detail?.open_lots ?? []).reduce((a, l) => a + toNum(l.quantity), 0);
   const totalOpenCost = (detail?.open_lots ?? []).reduce((a, l) => a + toNum(l.cost_eur), 0);
@@ -345,28 +357,43 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
             </div>
 
             <div
+              ref={chartContainerRef}
               data-no-sheet-drag="true"
-              className={`h-[168px] w-full select-none touch-pan-y transition-opacity duration-150 ${
-                loadingChart && chartData.length >= 2 ? "opacity-50" : "opacity-100"
+              className={`relative h-[168px] w-full select-none touch-pan-y transition-opacity duration-150 ${
+                loadingChart && visibleChartData.length >= 2 ? "opacity-50" : "opacity-100"
               }`}
               onMouseLeave={() => setScrub(null)}
               onTouchEnd={() => setScrub(null)}
             >
-              {loadingChart && chartData.length < 2 ? (
+              {isZoomed && visibleChartData.length >= 2 && (
+                <button
+                  type="button"
+                  onClick={resetZoom}
+                  className="absolute top-1 right-1 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full liquid-glass text-[10px] font-medium text-[var(--label-primary)] tabular-nums cursor-pointer"
+                >
+                  <span>
+                    {formatDate(visibleChartData[0].date)} – {formatDate(visibleChartData[visibleChartData.length - 1].date)}
+                  </span>
+                  <RotateCcw className="h-3 w-3 text-[var(--label-secondary)]" />
+                </button>
+              )}
+
+              {loadingChart && visibleChartData.length < 2 ? (
                 <div className="h-full rounded-2xl bg-[var(--bg-surface)] flex items-center justify-center text-[12px] text-[var(--label-tertiary)]">
                   Descargando cotización histórica...
                 </div>
-              ) : chartData.length < 2 ? (
+              ) : visibleChartData.length < 2 ? (
                 <div className="h-full rounded-2xl bg-[var(--bg-surface)] flex items-center justify-center text-[12px] text-[var(--label-tertiary)]">
                   Sin serie histórica disponible para este activo
                 </div>
               ) : chartType === "candle" ? (
                 <CandlestickChart
-                  data={candleData}
+                  data={visibleCandleData}
                   dark={resolvedDark}
                   referenceValue={avgBuyPrice}
                   maxCandles={48}
-                  onScrub={(c) =>
+                  onScrub={(c) => {
+                    if (isGesturing) return;
                     setScrub(
                       c
                         ? {
@@ -381,15 +408,16 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
                             sellAmount: c.sellAmount,
                           }
                         : null
-                    )
-                  }
+                    );
+                  }}
                 />
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
-                    data={chartData}
+                    data={visibleChartData}
                     margin={{ top: 10, right: 10, left: 10, bottom: 10 }}
                     onMouseMove={(state) => {
+                      if (isGesturing) return;
                       const p = state?.activePayload?.[0]?.payload;
                       if (p) setScrub(p);
                     }}

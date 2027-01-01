@@ -1,11 +1,12 @@
-import React, { useEffect, useState } from "react";
-import { AlertTriangle, Bell, CandlestickChart as CandleIcon, ChevronRight, TrendingUp } from "lucide-react";
-import { Area, AreaChart, ResponsiveContainer, Tooltip } from "recharts";
+import React, { useCallback, useEffect, useState } from "react";
+import { AlertTriangle, Bell, CandlestickChart as CandleIcon, ChevronRight, RotateCcw, TrendingUp } from "lucide-react";
+import { Area, AreaChart, ResponsiveContainer, Tooltip, YAxis } from "recharts";
 import { apiFetch } from "../api/client";
 import { CandlestickChart, type CandleDatum } from "../components/CandlestickChart";
 import { LotsModal } from "../components/LotsModal";
 import { usePrivacy } from "../context/PrivacyContext";
 import { useTheme } from "../context/ThemeContext";
+import { useChartViewport } from "../hooks/useChartViewport";
 import type { DashboardSummary, HistoryPoint, Template } from "../types";
 import {
   formatDate,
@@ -63,6 +64,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const [lotsAssetId, setLotsAssetId] = useState<number | null>(null);
 
   const selectedKey = selectedAssetIds.slice().sort((a, b) => a - b).join(",");
+  const clearScrub = useCallback(() => setScrubPoint(null), []);
+  const {
+    containerRef: chartContainerRef,
+    startIdx,
+    endIdx,
+    isZoomed,
+    isGesturing,
+    resetZoom,
+  } = useChartViewport(history.length, `${range}|${selectedKey}`, clearScrub);
 
   useEffect(() => {
     const params = new URLSearchParams({ range });
@@ -103,6 +113,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     close: p.valor,
     invested: p.invertido,
   }));
+
+  const visibleChartData = chartData.slice(startIdx, endIdx + 1);
+  const visibleCandleData = candleData.slice(startIdx, endIdx + 1);
 
   const isFiltered = selectedAssetIds.length > 0;
   const activeHoldings = isFiltered
@@ -268,22 +281,37 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           )}
         </div>
 
-        {/* Chart Area (Tight ~8px mobile horizontal inset so edges remain easy to scrub) */}
+        {/* Chart Area (Tight ~8px mobile horizontal inset + 2-finger pinch zoom & pan) */}
         <div
-          className="mt-3 -mx-3 sm:mx-0 h-[195px] sm:h-[225px] select-none touch-pan-y"
+          ref={chartContainerRef}
+          className="relative mt-3 -mx-3 sm:mx-0 h-[195px] sm:h-[225px] select-none touch-pan-y"
           onMouseLeave={() => setScrubPoint(null)}
           onTouchEnd={() => setScrubPoint(null)}
         >
-          {chartData.length < 2 ? (
+          {isZoomed && visibleChartData.length >= 2 && (
+            <button
+              type="button"
+              onClick={resetZoom}
+              className="absolute top-1 right-4 sm:right-2 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full liquid-glass text-[11px] font-medium text-[var(--label-primary)] tabular-nums cursor-pointer"
+            >
+              <span>
+                {formatDate(visibleChartData[0].date)} – {formatDate(visibleChartData[visibleChartData.length - 1].date)}
+              </span>
+              <RotateCcw className="h-3 w-3 text-[var(--label-secondary)]" />
+            </button>
+          )}
+
+          {visibleChartData.length < 2 ? (
             <div className="h-full mx-3 sm:mx-0 rounded-2xl bg-[var(--bg-surface)] flex items-center justify-center text-[13px] text-[var(--label-tertiary)]">
               Sin suficiente histórico para la selección actual
             </div>
           ) : chartType === "candle" ? (
             <div className="h-full">
               <CandlestickChart
-                data={candleData}
+                data={visibleCandleData}
                 dark={resolvedDark}
-                onScrub={(c) =>
+                onScrub={(c) => {
+                  if (isGesturing) return;
                   setScrubPoint(
                     c
                       ? {
@@ -295,16 +323,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                           low: c.low,
                         }
                       : null
-                  )
-                }
+                  );
+                }}
               />
             </div>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
-                data={chartData}
+                data={visibleChartData}
                 margin={{ top: 8, right: 4, left: 4, bottom: 4 }}
                 onMouseMove={(state) => {
+                  if (isGesturing) return;
                   const p = state?.activePayload?.[0]?.payload;
                   if (p) setScrubPoint(p);
                 }}
@@ -315,6 +344,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                     <stop offset="100%" stopColor={strokeColor} stopOpacity={0} />
                   </linearGradient>
                 </defs>
+                <YAxis domain={isZoomed ? ["auto", "auto"] : [0, "auto"]} hide />
                 <Tooltip
                   cursor={{
                     stroke: resolvedDark ? "rgba(255,255,255,0.25)" : "rgba(0,0,0,0.2)",

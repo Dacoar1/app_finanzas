@@ -198,10 +198,18 @@ export const CandlestickChart: React.FC<CandlestickChartProps> = ({
       onMouseMove={(e) => updateScrubFromClientX(e.clientX)}
       onMouseLeave={clearScrub}
       onTouchStart={(e) => {
-        if (e.touches[0]) updateScrubFromClientX(e.touches[0].clientX);
+        if (e.touches.length === 1 && e.touches[0]) {
+          updateScrubFromClientX(e.touches[0].clientX);
+        } else {
+          clearScrub();
+        }
       }}
       onTouchMove={(e) => {
-        if (e.touches[0]) updateScrubFromClientX(e.touches[0].clientX);
+        if (e.touches.length === 1 && e.touches[0]) {
+          updateScrubFromClientX(e.touches[0].clientX);
+        } else {
+          clearScrub();
+        }
       }}
       onTouchEnd={clearScrub}
     >
