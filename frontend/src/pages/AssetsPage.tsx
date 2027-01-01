@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { AlertTriangle, ChevronRight, Plus, RefreshCw, Sliders, Trash2, X } from "lucide-react";
 import { apiFetch } from "../api/client";
+import { AssetIcon } from "../components/AssetIcon";
 import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
 import { useSheetSwipeDismiss } from "../hooks/useSheetSwipeDismiss";
 import type { Asset, AssetClassType, QuoteProviderType } from "../types";
@@ -22,6 +23,7 @@ export const AssetsPage: React.FC<AssetsPageProps> = ({ assets, onChanged }) => 
   const [quoteProvider, setQuoteProvider] = useState<QuoteProviderType>("yahoo");
   const [quoteSymbol, setQuoteSymbol] = useState("");
   const [quoteCurrency, setQuoteCurrency] = useState("EUR");
+  const [iconUrl, setIconUrl] = useState("");
   const [manualPrice, setManualPrice] = useState("");
   const [saving, setSaving] = useState(false);
   const [refreshingId, setRefreshingId] = useState<number | null>(null);
@@ -42,6 +44,7 @@ export const AssetsPage: React.FC<AssetsPageProps> = ({ assets, onChanged }) => 
     setQuoteProvider("yahoo");
     setQuoteSymbol("");
     setQuoteCurrency("EUR");
+    setIconUrl("");
     setError(null);
     setSheetMode("create");
   };
@@ -54,6 +57,7 @@ export const AssetsPage: React.FC<AssetsPageProps> = ({ assets, onChanged }) => 
     setQuoteProvider(a.quote_provider);
     setQuoteSymbol(a.quote_symbol ?? "");
     setQuoteCurrency(a.quote_currency || "EUR");
+    setIconUrl(a.icon_url ?? "");
     setManualPrice(a.manual_price_eur ?? a.effective_price_eur ?? "");
     setError(null);
     setSheetMode("edit");
@@ -71,6 +75,7 @@ export const AssetsPage: React.FC<AssetsPageProps> = ({ assets, onChanged }) => 
         quote_provider: quoteProvider,
         quote_symbol: quoteSymbol.trim() ? quoteSymbol.trim() : null,
         quote_currency: quoteCurrency.trim() ? quoteCurrency.trim().toUpperCase() : "EUR",
+        icon_url: iconUrl.trim() ? iconUrl.trim() : null,
       };
       if (sheetMode === "edit" && targetAsset) {
         await apiFetch(`/api/assets/${targetAsset.id}`, { method: "PUT", body: JSON.stringify(body) });
@@ -155,17 +160,27 @@ export const AssetsPage: React.FC<AssetsPageProps> = ({ assets, onChanged }) => 
               onClick={() => openEdit(a)}
               className="w-full text-left px-4 py-3.5 hover:bg-[var(--bg-grouped-row-hover)] transition flex items-center justify-between gap-3 cursor-pointer"
             >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[14px] font-semibold text-[var(--label-primary)] truncate">
-                    {a.name}
-                  </span>
-                  {a.is_stale && <AlertTriangle className="h-3.5 w-3.5 text-[var(--amber)] shrink-0" />}
-                </div>
-                <div className="text-[12px] text-[var(--label-secondary)] truncate mt-0.5">
-                  {ASSET_CLASS_LABELS[a.asset_class]} · {a.quote_provider}
-                  {a.quote_symbol ? ` (${a.quote_symbol})` : ""}
-                  {a.isin ? ` · ${a.isin}` : ""}
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <AssetIcon
+                  name={a.name}
+                  assetClass={a.asset_class}
+                  isin={a.isin}
+                  quoteSymbol={a.quote_symbol}
+                  iconUrl={a.icon_url}
+                  size="sm"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[14px] font-semibold text-[var(--label-primary)] truncate">
+                      {a.name}
+                    </span>
+                    {a.is_stale && <AlertTriangle className="h-3.5 w-3.5 text-[var(--amber)] shrink-0" />}
+                  </div>
+                  <div className="text-[12px] text-[var(--label-secondary)] truncate mt-0.5">
+                    {ASSET_CLASS_LABELS[a.asset_class]} · {a.quote_provider}
+                    {a.quote_symbol ? ` (${a.quote_symbol})` : ""}
+                    {a.isin ? ` · ${a.isin}` : ""}
+                  </div>
                 </div>
               </div>
 
@@ -325,6 +340,51 @@ export const AssetsPage: React.FC<AssetsPageProps> = ({ assets, onChanged }) => 
                     onChange={(e) => setQuoteCurrency(e.target.value.toUpperCase())}
                     className="w-full ios-input px-3 py-2.5 text-[13px]"
                   />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-[var(--label-secondary)] mb-1">
+                  Icono personalizado (opcional · vacío = automático por empresa/ISIN)
+                </label>
+                <div className="flex items-center gap-2.5">
+                  <AssetIcon
+                    name={name || "A"}
+                    assetClass={assetClass}
+                    isin={isin}
+                    quoteSymbol={quoteSymbol}
+                    iconUrl={iconUrl}
+                    size="sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="https://... o vacío para automático"
+                    value={iconUrl}
+                    onChange={(e) => setIconUrl(e.target.value)}
+                    className="flex-1 ios-input px-3 py-2.5 text-[13px]"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {[
+                    { val: "", label: "Automático" },
+                    { val: "preset:btc", label: "Bitcoin" },
+                    { val: "preset:gold", label: "Oro" },
+                    { val: "preset:world", label: "Mundo" },
+                    { val: "preset:emerging", label: "Emergentes" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={() => setIconUrl(opt.val)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition cursor-pointer ${
+                        iconUrl === opt.val
+                          ? "bg-[var(--btn-solid-bg)] text-[var(--btn-solid-fg)]"
+                          : "bg-[var(--bg-chip)] text-[var(--label-secondary)]"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
                 </div>
               </div>
 

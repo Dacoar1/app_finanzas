@@ -71,6 +71,7 @@ class Asset(Base):
     )  # yahoo | morningstar | ft | coingecko | binance | manual
     quote_symbol: Mapped[str | None] = mapped_column(String(64), nullable=True)
     quote_currency: Mapped[str] = mapped_column(String(10), nullable=False, default="EUR")
+    icon_url: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     last_price_eur: Mapped[Decimal | None] = mapped_column(DecimalText(), nullable=True)
     last_price_native: Mapped[Decimal | None] = mapped_column(DecimalText(), nullable=True)

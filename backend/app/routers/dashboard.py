@@ -68,6 +68,8 @@ async def dashboard_summary(
             "name": a.name,
             "isin": a.isin,
             "asset_class": a.asset_class,
+            "quote_symbol": a.quote_symbol,
+            "icon_url": a.icon_url,
             **eff,
         }
 

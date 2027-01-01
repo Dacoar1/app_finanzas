@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Bell, CandlestickChart as CandleIcon, ChevronRight, RotateCcw, TrendingUp } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, YAxis } from "recharts";
 import { apiFetch } from "../api/client";
+import { AssetIcon } from "../components/AssetIcon";
 import { CandlestickChart, type CandleDatum } from "../components/CandlestickChart";
 import { LotsModal } from "../components/LotsModal";
 import { usePrivacy } from "../context/PrivacyContext";
@@ -24,16 +25,6 @@ interface DashboardPageProps {
 }
 
 const ALLOC_COLORS = ["#30D158", "#0A84FF", "#FF9F0A", "#BF5AF2", "#FF453A"];
-
-function assetBadgeLabel(name: string, assetClass: string): string {
-  if (assetClass === "crypto") {
-    const m = name.match(/\(([A-Z0-9]{2,5})\)/);
-    if (m) return m[1];
-  }
-  const words = name.replace(/[^a-zA-Z0-9 ]/g, " ").trim().split(/\s+/);
-  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-  return name.slice(0, 3).toUpperCase();
-}
 
 function shortChipLabel(name: string): string {
   const cleaned = name.replace(/\s*\([^)]*\)\s*/g, " ").trim();
@@ -585,7 +576,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <div className="ios-group ios-divider">
             {summary.holdings.map((h) => {
               const pnl = toNum(h.unrealized_pnl_eur);
-              const badge = assetBadgeLabel(h.asset_name, h.asset_class);
               return (
                 <button
                   key={h.asset_id}
@@ -593,9 +583,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   className="w-full text-left px-4 py-3.5 hover:bg-[var(--bg-grouped-row-hover)] active:bg-[var(--bg-grouped-row-hover)] transition flex items-center justify-between gap-3 cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <div className="h-10 w-10 rounded-full bg-[var(--bg-chip)] flex items-center justify-center text-[11px] font-bold tracking-tight text-[var(--label-primary)] shrink-0">
-                      {badge}
-                    </div>
+                    <AssetIcon
+                      name={h.asset_name}
+                      assetClass={h.asset_class}
+                      isin={h.isin}
+                      quoteSymbol={h.quote_symbol}
+                      iconUrl={h.icon_url}
+                      size="md"
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <span className="text-[14px] font-semibold text-[var(--label-primary)] truncate">

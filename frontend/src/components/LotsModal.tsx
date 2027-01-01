@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { CandlestickChart as CandleIcon, RotateCcw, TrendingUp, X } from "lucide-react";
 import { Area, AreaChart, ReferenceLine, ResponsiveContainer, Tooltip, YAxis } from "recharts";
 import { apiFetch } from "../api/client";
+import { AssetIcon } from "./AssetIcon";
 import { CandlestickChart, type CandleDatum } from "./CandlestickChart";
 import { usePrivacy } from "../context/PrivacyContext";
 import { useTheme } from "../context/ThemeContext";
@@ -237,13 +238,25 @@ export const LotsModal: React.FC<LotsModalProps> = ({ assetId, onClose }) => {
           </div>
 
           <div className="flex items-center justify-between px-5 py-3.5 ios-hairline-b">
-            <div className="min-w-0 pr-3">
-              <h2 className="text-[16px] font-semibold text-[var(--label-primary)] truncate">
-                {detail?.asset_name ?? priceHist?.asset_name ?? "Detalle del activo"}
-              </h2>
-              {priceHist?.isin && (
-                <p className="text-[11px] text-[var(--label-tertiary)] font-mono mt-0.5">{priceHist.isin}</p>
+            <div className="flex items-center gap-3 min-w-0 pr-3">
+              {priceHist && (
+                <AssetIcon
+                  name={priceHist.asset_name}
+                  assetClass={priceHist.asset_class}
+                  isin={priceHist.isin}
+                  quoteSymbol={priceHist.quote_symbol}
+                  iconUrl={priceHist.icon_url}
+                  size="sm"
+                />
               )}
+              <div className="min-w-0">
+                <h2 className="text-[16px] font-semibold text-[var(--label-primary)] truncate">
+                  {detail?.asset_name ?? priceHist?.asset_name ?? "Detalle del activo"}
+                </h2>
+                {priceHist?.isin && (
+                  <p className="text-[11px] text-[var(--label-tertiary)] font-mono mt-0.5">{priceHist.isin}</p>
+                )}
+              </div>
             </div>
             <button
               onClick={onClose}

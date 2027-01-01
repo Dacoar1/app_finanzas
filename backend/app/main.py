@@ -41,6 +41,9 @@ def create_app(start_scheduler: bool | None = None) -> FastAPI:
                 conn.execute(text("ALTER TABLE templates ADD COLUMN shift_weekends BOOLEAN NOT NULL DEFAULT 1"))
             if "last_auto_executed_period" not in cols:
                 conn.execute(text("ALTER TABLE templates ADD COLUMN last_auto_executed_period VARCHAR(7)"))
+            asset_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(assets)")).fetchall()}
+            if "icon_url" not in asset_cols:
+                conn.execute(text("ALTER TABLE assets ADD COLUMN icon_url TEXT"))
         db = SessionLocal()
         try:
             ensure_admin_user(db, settings)

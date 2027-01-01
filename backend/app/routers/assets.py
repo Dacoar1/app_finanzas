@@ -40,6 +40,7 @@ def _serialize_asset(asset: Asset) -> AssetOut:
         quote_provider=asset.quote_provider,
         quote_symbol=asset.quote_symbol,
         quote_currency=asset.quote_currency,
+        icon_url=asset.icon_url,
         last_price_eur=asset.last_price_eur,
         last_price_native=asset.last_price_native,
         last_fx_rate=asset.last_fx_rate,
@@ -81,6 +82,7 @@ def create_asset(
         quote_provider=payload.quote_provider,
         quote_symbol=payload.quote_symbol.strip() if payload.quote_symbol else None,
         quote_currency=payload.quote_currency.upper().strip(),
+        icon_url=payload.icon_url.strip() if payload.icon_url and payload.icon_url.strip() else None,
     )
     db.add(asset)
     db.commit()
@@ -114,6 +116,8 @@ def update_asset(
     for field, val in data.items():
         if field == "quote_currency" and val:
             val = val.upper().strip()
+        elif field == "icon_url":
+            val = val.strip() if isinstance(val, str) and val.strip() else None
         elif isinstance(val, str):
             val = val.strip()
         setattr(asset, field, val)
@@ -402,6 +406,8 @@ async def get_asset_price_history(
         asset_name=asset.name,
         isin=asset.isin,
         asset_class=asset.asset_class,
+        quote_symbol=asset.quote_symbol,
+        icon_url=asset.icon_url,
         current_price_eur=eff["effective_price_eur"] or (points_out[-1].price_eur if points_out else None),
         price_source=eff["price_source"],
         change_eur=change_eur,

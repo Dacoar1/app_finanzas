@@ -49,6 +49,7 @@ class AssetCreate(BaseModel):
     quote_provider: QuoteProviderType = "manual"
     quote_symbol: str | None = Field(default=None, max_length=64)
     quote_currency: str = Field(default="EUR", max_length=10)
+    icon_url: str | None = Field(default=None, max_length=1000)
 
 
 class AssetUpdate(BaseModel):
@@ -58,6 +59,7 @@ class AssetUpdate(BaseModel):
     quote_provider: QuoteProviderType | None = None
     quote_symbol: str | None = Field(default=None, max_length=64)
     quote_currency: str | None = Field(default=None, max_length=10)
+    icon_url: str | None = Field(default=None, max_length=1000)
 
 
 class ManualPriceRequest(BaseModel):
@@ -74,6 +76,7 @@ class AssetOut(BaseModel):
     quote_provider: str
     quote_symbol: str | None
     quote_currency: str
+    icon_url: str | None = None
     last_price_eur: Decimal | None
     last_price_native: Decimal | None
     last_fx_rate: Decimal | None
@@ -298,6 +301,8 @@ class HoldingOut(BaseModel):
     asset_name: str
     isin: str | None
     asset_class: str
+    quote_symbol: str | None = None
+    icon_url: str | None = None
     platforms: list[str]
     quantity: Decimal
     cost_basis_eur: Decimal
@@ -375,6 +380,8 @@ class AssetPriceHistoryOut(BaseModel):
     asset_name: str
     isin: str | None
     asset_class: str
+    quote_symbol: str | None = None
+    icon_url: str | None = None
     current_price_eur: Decimal | None
     price_source: str
     change_eur: Decimal | None

@@ -170,6 +170,8 @@ def compute_portfolio_breakdown(
                 "asset_name": info["name"],
                 "isin": info.get("isin"),
                 "asset_class": aclass,
+                "quote_symbol": info.get("quote_symbol"),
+                "icon_url": info.get("icon_url"),
                 "platforms": sorted(platforms_set),
                 "quantity": qty,
                 "cost_basis_eur": cost_basis,

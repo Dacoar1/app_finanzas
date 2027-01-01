@@ -24,6 +24,7 @@ export interface Asset {
   quote_provider: QuoteProviderType;
   quote_symbol: string | null;
   quote_currency: string;
+  icon_url?: string | null;
   last_price_eur: string | null;
   last_price_native: string | null;
   last_fx_rate: string | null;
@@ -107,6 +108,8 @@ export interface Holding {
   asset_name: string;
   isin: string | null;
   asset_class: string;
+  quote_symbol?: string | null;
+  icon_url?: string | null;
   platforms: string[];
   quantity: string;
   cost_basis_eur: string;
@@ -205,6 +208,8 @@ export interface AssetPriceHistory {
   asset_name: string;
   isin: string | null;
   asset_class: string;
+  quote_symbol?: string | null;
+  icon_url?: string | null;
   current_price_eur: string | null;
   price_source: string;
   change_eur: string | null;
